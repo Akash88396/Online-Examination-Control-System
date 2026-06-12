@@ -1,0 +1,30 @@
+{% extends 'student_portal/base.html' %}
+{% block title %}Exam History{% endblock %}
+{% block page_title %}Exam History{% endblock %}
+{% with active='history' %}
+{% block content %}
+<div class="pg-intro"><h2>Exam History</h2><p>All exams you have attempted</p></div>
+<div class="card">
+  <div class="tw"><table class="tbl">
+    <thead><tr><th>Exam</th><th>Subject</th><th>Faculty</th><th>Date</th><th>Duration</th><th>Marks</th><th>Score</th><th>Grade</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for sub in submissions %}
+    <tr>
+      <td><strong style="font-size:13px">{{ sub.exam.title|truncatechars:28 }}</strong><div style="font-size:10px;font-family:var(--fm);color:var(--g400)">{{ sub.exam.exam_id }}</div></td>
+      <td style="font-size:12px">{{ sub.exam.subject.code }}</td>
+      <td style="font-size:12px;color:var(--g400)">{{ sub.exam.faculty.get_full_name|truncatechars:18 }}</td>
+      <td style="font-size:12px;color:var(--g400)">{{ sub.exam.start_time|date:"M d, Y" }}</td>
+      <td style="font-size:12px">{{ sub.exam.duration_minutes }} min</td>
+      <td style="font-size:12px;font-weight:700">{{ sub.obtained_marks }}/{{ sub.total_marks }}</td>
+      <td><div style="display:flex;align-items:center;gap:5px"><div style="width:45px;height:4px;background:var(--g100);border-radius:2px"><div style="height:100%;width:{{ sub.percentage|floatformat:0 }}%;background:{% if sub.is_passed %}var(--green){% else %}var(--red){% endif %};border-radius:2px"></div></div><span style="font-size:12px;font-weight:700">{{ sub.percentage|floatformat:1 }}%</span></div></td>
+      <td><span style="font-family:var(--fm);font-weight:800;font-size:15px;color:{% if sub.grade == 'F' %}var(--red){% else %}var(--green){% endif %}">{{ sub.grade|default:"—" }}</span></td>
+      <td><span class="badge {% if sub.status == 'submitted' %}{% if sub.is_passed %}b-pass{% else %}b-fail{% endif %}{% else %}b-warn{% endif %}">{{ sub.get_status_display }}</span></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="9" style="text-align:center;padding:32px;color:var(--g400)"><div style="font-size:24px;margin-bottom:8px">📋</div>No exam history yet. <a href="{% url 'student_exam' %}" style="color:var(--in5);font-weight:600">Attempt your first exam →</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}
+{% endwith %}

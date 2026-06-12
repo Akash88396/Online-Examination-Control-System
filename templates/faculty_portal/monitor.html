@@ -1,0 +1,171 @@
+{% extends 'faculty_portal/base.html' %}
+{% block title %}Live Monitor{% endblock %}
+{% block page_title %}Live Monitoring{% endblock %}
+{% with active='monitor' %}
+{% block content %}
+<div class="pg-intro d-flex align-items-center justify-content-between flex-wrap gap-2">
+  <div><h2>Live Monitoring</h2><p>Real-time exam supervision, proctoring alerts &amp; flagged questions</p></div>
+  <a href="{% url 'faculty_flagged' %}{% if selected_exam %}?exam={{ selected_exam.id }}{% endif %}" class="btn btn-n btn-sm" style="display:flex;align-items:center;gap:6px;">
+    🚩 Flagged Questions
+    {% if flagged_count %}<span style="background:#F59E0B;color:#fff;border-radius:50%;width:18px;height:18px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;">{{ flagged_count }}</span>{% endif %}
+  </a>
+</div>
+
+{% if not selected_exam %}
+<div class="card" style="padding:48px;text-align:center;">
+  <div style="font-size:32px;margin-bottom:12px;">📡</div>
+  <div style="font-family:var(--fd);font-size:16px;font-weight:700;color:var(--g900);margin-bottom:8px;">No Live Exams</div>
+  <div style="font-size:13px;color:var(--g400);">No exams are currently live. Start an exam to begin monitoring.</div>
+  <a href="{% url 'faculty_create_exam' %}" class="btn btn-n btn-sm" style="margin-top:16px;">Create Exam →</a>
+</div>
+
+{% else %}
+
+<!-- Exam selector -->
+<div class="card mb-3" style="padding:16px 20px;">
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+    <div>
+      <div style="font-family:var(--fd);font-size:16px;font-weight:800;color:var(--g900);">{{ selected_exam.title }}</div>
+      <div style="font-size:12px;color:var(--g400);">{{ selected_exam.subject.name }} · {{ selected_exam.duration_minutes }} min · <span class="badge b-live">● {{ selected_exam.get_status_display }}</span></div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      {% for exam in all_exams %}
+      <a href="?exam={{ exam.id }}" class="btn btn-sm {% if exam.id == selected_exam.id %}btn-n{% else %}btn-g{% endif %}">{{ exam.exam_id }}</a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- LEFT: Students + flagged questions -->
+  <div class="col-lg-8">
+    <!-- Active students -->
+    <div class="card mb-3">
+      <div class="cd-hd"><span class="cd-t">👥 Active Students ({{ live_submissions|length }})</span>
+        <button class="btn btn-g btn-xs" onclick="location.reload()">🔄 Refresh</button>
+      </div>
+      <div class="tw"><table class="tbl">
+        <thead><tr><th>Student</th><th>Status</th><th>Started</th><th>Violations</th><th>Face</th><th>Flags</th></tr></thead>
+        <tbody>
+        {% for sub in live_submissions %}
+        <tr>
+          <td>
+            <strong style="font-size:13px;">{{ sub.student.get_full_name }}</strong>
+            <div style="font-size:11px;color:var(--g400);">{{ sub.student.profile.roll_number|default:sub.student.email }}</div>
+          </td>
+          <td><span class="badge {% if sub.status == 'submitted' %}b-pass{% else %}b-live{% endif %}">{{ sub.get_status_display }}</span></td>
+          <td style="font-size:12px;color:var(--g400);">{{ sub.started_at|date:"H:i"|default:"—" }}</td>
+          <td>
+            <span class="badge {% if sub.violation_count > 3 %}b-fail{% elif sub.violation_count > 0 %}b-warn{% else %}b-pass{% endif %}">
+              {{ sub.violation_count }}
+            </span>
+          </td>
+          <td>{% if sub.face_verified %}✅{% else %}❌{% endif %}</td>
+          <td>
+            {% with flag_cnt=sub.flags.filter.count %}
+            <span class="badge {% if sub.flags.count > 0 %}b-warn{% else %}b-pass{% endif %}">
+              🚩 {{ sub.flags.count }}
+            </span>
+            {% endwith %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" style="text-align:center;padding:20px;color:var(--g400);">No students have joined yet</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+
+    <!-- Flagged Questions Panel -->
+    <div class="card">
+      <div class="cd-hd">
+        <span class="cd-t">🚩 Flagged Questions ({{ flagged_questions|length }})</span>
+        <a href="{% url 'faculty_flagged' %}?exam={{ selected_exam.id }}" class="btn btn-g btn-xs">View All →</a>
+      </div>
+      {% if flagged_questions %}
+      <div class="tw"><table class="tbl">
+        <thead><tr><th>Q#</th><th>Question</th><th>Flagged By</th><th>Reason</th><th>Note</th><th>Action</th></tr></thead>
+        <tbody id="flagTableBody">
+        {% for flag in flagged_questions %}
+        <tr id="frow-{{ flag.id }}">
+          <td><span class="tid">Q{{ flag.question.id }}</span></td>
+          <td style="font-size:12px;max-width:180px;color:var(--g900);">{{ flag.question.question_text|truncatechars:55 }}</td>
+          <td style="font-size:12px;">{{ flag.submission.student.get_full_name }}</td>
+          <td>
+            <span class="badge {{ flag.reason_badge }}">
+              {% if flag.reason == 'unclear' %}❓ Unclear
+              {% elif flag.reason == 'error' %}🚨 Error
+              {% elif flag.reason == 'review' %}🔄 Review
+              {% else %}💬 Other{% endif %}
+            </span>
+          </td>
+          <td style="font-size:11px;color:var(--g400);">{{ flag.note|default:"—"|truncatechars:30 }}</td>
+          <td>
+            <button class="btn btn-n btn-xs" onclick="resolveFlag({{ flag.id }})">✓ Resolve</button>
+          </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}
+      <div style="padding:24px;text-align:center;font-size:13px;color:var(--g400);">✅ No flagged questions yet</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- RIGHT: Violations feed -->
+  <div class="col-lg-4">
+    <div class="card" style="max-height:600px;overflow-y:auto;">
+      <div class="cd-hd"><span class="cd-t">⚠️ Violation Feed</span>
+        <span class="badge b-fail">{{ violations|length }} events</span>
+      </div>
+      {% for log in violations %}
+      <div style="padding:10px 14px;border-bottom:1px solid var(--g100);" id="vrow-{{ log.id }}">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px;">
+          <span style="font-size:12px;font-weight:600;color:var(--g900);">{{ log.student.get_full_name }}</span>
+          <span class="badge {{ log.severity_badge }}">{{ log.get_severity_display }}</span>
+        </div>
+        <div style="font-size:11px;color:var(--g400);">{{ log.get_event_type_display }} · {{ log.timestamp|date:"H:i:s" }}</div>
+        {% if log.description %}
+        <div style="font-size:10px;color:var(--g300);margin-top:3px;font-style:italic;">{{ log.description|truncatechars:60 }}</div>
+        {% endif %}
+        {% if not log.is_reviewed %}
+        <button class="btn btn-xs" style="margin-top:5px;background:var(--g100);border:none;border-radius:5px;font-size:10px;font-weight:600;cursor:pointer;" onclick="reviewLog({{ log.id }}, this)">Mark Reviewed</button>
+        {% else %}
+        <span style="font-size:10px;color:var(--g300);margin-top:4px;display:inline-block;">✓ Reviewed</span>
+        {% endif %}
+      </div>
+      {% empty %}
+      <div style="padding:24px;text-align:center;font-size:13px;color:var(--g400);">✅ No violations detected</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function resolveFlag(id) {
+  if (!confirm('Mark this flag as resolved?')) return;
+  const r = await fetch(`/api/flag/${id}/resolve/`, {
+    method:'POST', headers:{'X-CSRFToken':getCsrf(),'Content-Type':'application/json'}, body:'{}'
+  });
+  const d = await r.json();
+  if (d.status === 'ok') {
+    const row = document.getElementById('frow-'+id);
+    if (row) { row.style.opacity='.35'; row.querySelector('button').textContent='✓ Done'; }
+  }
+}
+async function reviewLog(id, btn) {
+  const r = await fetch(`/api/proctor/${id}/review/`, {
+    method:'POST', headers:{'X-CSRFToken':getCsrf(),'Content-Type':'application/json'}, body:'{}'
+  });
+  const d = await r.json();
+  if (d.status === 'ok') { btn.textContent='✓ Done'; btn.disabled=true; }
+}
+// Auto-refresh every 30s
+setTimeout(() => location.reload(), 30000);
+</script>
+{% endblock %}
+{% endwith %}

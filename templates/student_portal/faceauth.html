@@ -1,0 +1,243 @@
+{% extends 'student_portal/base.html' %}
+{% block title %}Face Authentication{% endblock %}
+{% block page_title %}Face Authentication{% endblock %}
+{% with active='faceauth' %}
+{% block content %}
+<div class="pg-intro"><h2>Face Authentication Setup</h2><p>Register your face for AI-proctored exams</p></div>
+
+<div class="row justify-content-center">
+<div class="col-lg-7">
+{% if profile.face_registered %}
+<!-- Already registered -->
+<div class="card" style="padding:32px;text-align:center;">
+  <div style="width:80px;height:80px;background:#d1fae5;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 20px;font-size:2.5rem;border:3px solid #6ee7b7;">✅</div>
+  <div style="font-family:Outfit,sans-serif;font-size:20px;font-weight:800;color:#111827;margin-bottom:8px;">Face Registered!</div>
+  <div style="font-size:13px;color:#6b7280;margin-bottom:24px;">Your face is successfully registered for AI proctoring. You can now attempt proctored exams.</div>
+  <div class="d-flex gap-3 justify-content-center">
+    <a href="{% url 'student_exam' %}" class="btn btn-n" style="display:inline-block;padding:12px 28px;">Attempt Exam →</a>
+    <button onclick="resetReg()" class="btn" style="padding:12px 20px;border:1.5px solid #e5e7eb;border-radius:8px;font-weight:600;font-size:13px;background:#fff;cursor:pointer;">Re-register Face</button>
+  </div>
+</div>
+{% else %}
+<!-- Registration flow -->
+<div class="card" style="padding:28px;">
+  <div style="text-align:center;margin-bottom:24px;">
+    <div style="width:72px;height:72px;background:#eef2ff;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:2rem;border:3px solid #c7d2fe;">📷</div>
+    <div style="font-family:Outfit,sans-serif;font-size:18px;font-weight:800;color:#111827;margin-bottom:6px;">Register Your Face</div>
+    <div style="font-size:13px;color:#6b7280;">Position your face in the frame and click Capture. Your face is stored securely for exam verification only.</div>
+  </div>
+
+  <!-- Steps -->
+  <div style="display:flex;gap:0;margin-bottom:20px;border-radius:10px;overflow:hidden;border:1px solid #e5e7eb;">
+    <div id="step1" style="flex:1;padding:10px;text-align:center;background:#4338CA;color:#fff;font-size:11px;font-weight:700;">1. POSITION</div>
+    <div id="step2" style="flex:1;padding:10px;text-align:center;background:#f3f4f6;color:#9ca3af;font-size:11px;font-weight:700;">2. VERIFY</div>
+    <div id="step3" style="flex:1;padding:10px;text-align:center;background:#f3f4f6;color:#9ca3af;font-size:11px;font-weight:700;">3. SAVE</div>
+  </div>
+
+  <!-- Camera viewport -->
+  <div style="position:relative;width:100%;max-width:400px;margin:0 auto 16px;border-radius:16px;overflow:hidden;background:#060D1F;">
+    <video id="regVideo" autoplay muted playsinline style="width:100%;height:280px;object-fit:cover;display:block;transform:scaleX(-1);"></video>
+    <canvas id="regCanvas" style="display:none;width:100%;height:280px;object-fit:cover;border-radius:16px;"></canvas>
+    <!-- Overlay guide -->
+    <div id="faceGuide" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;">
+      <div style="width:180px;height:220px;border:3px solid rgba(99,102,241,.8);border-radius:50%;box-shadow:0 0 0 4000px rgba(0,0,0,.35);"></div>
+    </div>
+    <!-- Status overlay -->
+    <div id="camOverlay" style="position:absolute;bottom:0;left:0;right:0;padding:8px 14px;background:rgba(6,13,31,.85);display:flex;align-items:center;gap:8px;">
+      <div id="regDot" style="width:8px;height:8px;border-radius:50%;background:#fbbf24;flex-shrink:0;animation:pulse 1s infinite;"></div>
+      <span id="regStatusText" style="font-size:11px;font-weight:700;color:#fff;">Starting camera…</span>
+    </div>
+  </div>
+
+  <!-- Face detection indicator -->
+  <div id="faceIndicator" style="text-align:center;margin-bottom:16px;padding:8px;border-radius:8px;background:#f3f4f6;font-size:12px;font-weight:600;color:#6b7280;">
+    🔍 Detecting face…
+  </div>
+
+  <!-- Captured preview -->
+  <div id="capturePreview" style="display:none;text-align:center;margin-bottom:16px;">
+    <div style="font-size:12px;font-weight:700;color:#374151;margin-bottom:8px;">Captured Photo</div>
+    <img id="capturedImg" style="width:120px;height:120px;border-radius:12px;object-fit:cover;border:3px solid #6ee7b7;" src="" alt="Captured face"/>
+  </div>
+
+  <!-- Action buttons -->
+  <div id="actionButtons">
+    <button id="captureBtn" onclick="capturePhoto()" disabled style="width:100%;padding:13px;background:#4338CA;color:#fff;border:none;border-radius:10px;font-family:Outfit,sans-serif;font-size:14px;font-weight:700;cursor:pointer;opacity:.5;margin-bottom:8px;">
+      📸 Capture Face
+    </button>
+    <button id="retakeBtn" onclick="retakePhoto()" style="display:none;width:100%;padding:11px;background:#fff;color:#374151;border:1.5px solid #e5e7eb;border-radius:10px;font-family:Outfit,sans-serif;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:8px;">
+      🔄 Retake
+    </button>
+    <button id="saveBtn" onclick="saveRegistration()" style="display:none;width:100%;padding:13px;background:#059669;color:#fff;border:none;border-radius:10px;font-family:Outfit,sans-serif;font-size:14px;font-weight:700;cursor:pointer;">
+      ✅ Save Registration
+    </button>
+  </div>
+
+  <div style="font-size:11px;color:#9ca3af;text-align:center;margin-top:14px;">🔒 Your biometric data is encrypted and used only for exam identity verification</div>
+</div>
+{% endif %}
+
+</div>
+</div>
+
+<!-- Also keep the server-side form as fallback -->
+<form id="regForm" method="post" action="{% url 'student_faceauth' %}" style="display:none;">
+  {% csrf_token %}
+  <input type="hidden" name="snapshot_b64" id="snapshotInput"/>
+</form>
+
+<style>
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+#regDot.ok{background:#34d399;animation:none;}
+#regDot.danger{background:#f87171;animation:pulse 0.5s infinite;}
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+<script>
+const video  = document.getElementById('regVideo');
+const canvas = document.getElementById('regCanvas');
+const captureBtn = document.getElementById('captureBtn');
+const retakeBtn  = document.getElementById('retakeBtn');
+const saveBtn    = document.getElementById('saveBtn');
+let capturedB64  = null;
+let detectionInterval = null;
+let faceDetected = false;
+
+async function startCamera() {
+  document.getElementById('regStatusText').textContent = 'Loading AI models…';
+  try {
+    const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
+    await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+  } catch(e) {
+    document.getElementById('regStatusText').textContent = 'Offline — skip AI detection';
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 480, height: 360 }, audio: false });
+    video.srcObject = stream;
+    video.onloadedmetadata = () => {
+      canvas.width  = video.videoWidth;
+      canvas.height = video.videoHeight;
+      document.getElementById('regStatusText').textContent = 'Camera active — position your face';
+      document.getElementById('regDot').className = 'ok';
+      startFaceDetection();
+    };
+  } catch(e) {
+    document.getElementById('regStatusText').textContent = '⚠️ Camera access denied — manual mode';
+    document.getElementById('regDot').className = 'danger';
+    // Allow capture anyway
+    captureBtn.disabled = false;
+    captureBtn.style.opacity = '1';
+  }
+}
+
+function startFaceDetection() {
+  const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.45 });
+  detectionInterval = setInterval(async () => {
+    try {
+      const det = await faceapi.detectAllFaces(video, opts);
+      const indicator = document.getElementById('faceIndicator');
+      if (det.length === 1) {
+        faceDetected = true;
+        indicator.style.background = '#d1fae5';
+        indicator.style.color = '#065f46';
+        indicator.textContent = '✅ Face detected — ready to capture';
+        captureBtn.disabled = false;
+        captureBtn.style.opacity = '1';
+      } else if (det.length > 1) {
+        faceDetected = false;
+        indicator.style.background = '#fee2e2';
+        indicator.style.color = '#991b1b';
+        indicator.textContent = '⚠️ Multiple faces detected — only 1 allowed';
+        captureBtn.disabled = true;
+        captureBtn.style.opacity = '.5';
+      } else {
+        faceDetected = false;
+        indicator.style.background = '#fef3c7';
+        indicator.style.color = '#92400e';
+        indicator.textContent = '🔍 No face detected — look at camera';
+        captureBtn.disabled = true;
+        captureBtn.style.opacity = '.5';
+      }
+    } catch(e) {}
+  }, 1200);
+}
+
+function capturePhoto() {
+  if (detectionInterval) clearInterval(detectionInterval);
+  const ctx = canvas.getContext('2d');
+  canvas.width  = video.videoWidth  || 480;
+  canvas.height = video.videoHeight || 360;
+  ctx.save(); ctx.scale(-1,1); ctx.drawImage(video, -canvas.width, 0); ctx.restore();
+  capturedB64 = canvas.toDataURL('image/jpeg', 0.75);
+
+  // Show preview
+  video.style.display = 'none';
+  canvas.style.display = 'block';
+  document.getElementById('faceGuide').style.display = 'none';
+  const prev = document.getElementById('capturePreview');
+  const img  = document.getElementById('capturedImg');
+  img.src = capturedB64;
+  prev.style.display = 'block';
+  document.getElementById('faceIndicator').style.display = 'none';
+
+  // Update buttons
+  captureBtn.style.display = 'none';
+  retakeBtn.style.display = 'block';
+  saveBtn.style.display    = 'block';
+  document.getElementById('regStatusText').textContent = 'Photo captured — save to continue';
+  document.getElementById('step2').style.background = '#4338CA';
+  document.getElementById('step2').style.color = '#fff';
+}
+
+function retakePhoto() {
+  capturedB64 = null;
+  video.style.display = 'block';
+  canvas.style.display = 'none';
+  document.getElementById('faceGuide').style.display = 'flex';
+  document.getElementById('capturePreview').style.display = 'none';
+  document.getElementById('faceIndicator').style.display = 'block';
+  captureBtn.style.display = 'block'; retakeBtn.style.display = 'none'; saveBtn.style.display = 'none';
+  document.getElementById('regStatusText').textContent = 'Camera active — position your face';
+  document.getElementById('step2').style.background = '#f3f4f6';
+  document.getElementById('step2').style.color = '#9ca3af';
+  startFaceDetection();
+}
+
+async function saveRegistration() {
+  saveBtn.textContent = '⏳ Saving…'; saveBtn.disabled = true;
+  document.getElementById('step3').style.background = '#4338CA';
+  document.getElementById('step3').style.color = '#fff';
+
+  const b64 = capturedB64 ? capturedB64.split(',')[1] : '';
+  if (!b64) {
+    saveBtn.textContent = '✅ Save Registration'; saveBtn.disabled = false;
+    document.getElementById('step3').style.background = '#f3f4f6';
+    document.getElementById('step3').style.color = '#9ca3af';
+    alert('No photo captured. Please capture your face first.');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/face/register/', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ snapshot: b64 })
+    });
+    if (!res.ok) throw new Error('Server error ' + res.status);
+    // API succeeded — submit form to set face_registered=True and redirect
+    document.getElementById('snapshotInput').value = b64;
+    document.getElementById('regForm').submit();
+  } catch(e) {
+    saveBtn.textContent = '✅ Save Registration'; saveBtn.disabled = false;
+    document.getElementById('step3').style.background = '#f3f4f6';
+    document.getElementById('step3').style.color = '#9ca3af';
+    alert('Failed to save face registration. Check your connection and try again.\nError: ' + e.message);
+  }
+}
+
+function resetReg() { document.getElementById('regForm').submit(); }
+
+window.addEventListener('load', startCamera);
+</script>
+{% endblock %}
+{% endwith %}

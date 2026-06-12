@@ -1,0 +1,35 @@
+{% extends 'admin_portal/base.html' %}
+{% block title %}Faculty Management{% endblock %}
+{% block page_title %}Faculty Management{% endblock %}
+{% with active='faculty' %}
+{% block content %}
+<div class="pg-intro"><h2>Faculty Management</h2><p>Manage all faculty members and their assignments</p></div>
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <form method="get" class="d-flex gap-2">
+    <div class="hs"><svg fill="none" height="14" stroke="var(--g300)" stroke-width="2" viewBox="0 0 24 24" width="14"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line></svg><input name="q" placeholder="Search faculty…" value="{{ q }}"/></div>
+    <button class="btn btn-n btn-sm" type="submit">Search</button>
+  </form>
+</div>
+<div class="row g-3">
+{% for f in faculty %}
+<div class="col-md-6 col-xl-4">
+  <div class="card" style="padding:20px">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+      <div class="sb-av av-fac d-flex align-items-center justify-content-center" style="width:44px;height:44px;font-size:14px;border-radius:12px;flex-shrink:0">{{ f.profile.initials }}</div>
+      <div><div style="font-family:var(--fd);font-size:14px;font-weight:700;color:var(--g900)">{{ f.get_full_name }}</div>
+        <div style="font-size:11px;color:var(--g400)">{{ f.profile.designation|default:"Faculty" }}</div></div>
+    </div>
+    <div style="font-size:12px;color:var(--g400);margin-bottom:8px">{{ f.email }}</div>
+    <div style="display:flex;justify-content:space-between;font-size:12px;padding-top:12px;border-top:1px solid var(--g100)">
+      <div><span style="font-weight:700;color:var(--in5)">{{ f.exam_count }}</span> Exams</div>
+      <div><span style="font-weight:700;color:var(--green)">{{ f.q_count }}</span> Questions</div>
+      <div style="font-size:11px;color:var(--g400)">{{ f.profile.department|default:"—" }}</div>
+    </div>
+  </div>
+</div>
+{% empty %}
+<div class="col-12"><div class="card" style="padding:48px;text-align:center;color:var(--g400)">No faculty members yet. Add users with faculty role.</div></div>
+{% endfor %}
+</div>
+{% endblock %}
+{% endwith %}

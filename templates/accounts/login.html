@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% block title %}Sign In{% endblock %}
+{% block body %}
+<style>
+:root{--s900:#060D1F;--in5:#4338CA;--in4:#6366F1;--in3:#818CF8;--cy3:#22D3EE;--amber:#D97706;--green:#059669;--fd:'Outfit',sans-serif;--fb:'DM Sans',sans-serif;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:var(--fb);min-height:100vh;background:var(--s900);display:flex;align-items:center;justify-content:center;padding:20px;}
+.bg-mesh{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse at 20% 50%,rgba(67,56,202,.35),transparent 55%),radial-gradient(ellipse at 80% 25%,rgba(8,145,178,.18),transparent 50%);}
+.page{position:relative;z-index:1;width:100%;max-width:440px;}
+.ll-card{background:rgba(0, 0, 0, 0.623);border:1.5px solid rgba(255,255,255,.1);border-radius:20px;padding:36px 32px;}
+.ll-logo{display:flex;align-items:center;gap:10px;margin-bottom:28px;}
+.ll-ic{width:38px;height:38px;background:linear-gradient(135deg,var(--in5),var(--in4));border-radius:10px;display:flex;align-items:center;justify-content:center;}
+.ll-brand{font-family:var(--fd);font-size:16px;font-weight:800;color:#fff;}
+.ll-brand em{font-style:normal;color:var(--cy3);}
+.tab-row{display:flex;background:rgba(255,255,255,.05);border-radius:10px;padding:3px;margin-bottom:28px;border:1px solid rgba(255,255,255,.08);}
+.tab-btn{flex:1;padding:8px;text-align:center;font-family:var(--fd);font-size:12px;font-weight:700;border:none;background:transparent;border-radius:8px;cursor:pointer;transition:.18s;}
+.tab-btn.ta{color:rgba(255,255,255,.4);}
+.tab-btn.ta.act{background:rgba(217,119,6,.2);color:#FCD34D;}
+.tab-btn.tf{color:rgba(255,255,255,.4);}
+.tab-btn.tf.act{background:rgba(5,150,105,.18);color:#6EE7B7;}
+.tab-btn.ts{color:rgba(255,255,255,.4);}
+.tab-btn.ts.act{background:rgba(67,56,202,.25);color:var(--in3);}
+.ll{display:block;font-size:12px;font-weight:600;color:rgba(255,255,255,.4);margin-bottom:5px;letter-spacing:.03em;text-transform:uppercase;}
+.li{width:100%;padding:10px 13px;background:rgba(255,255,255,.05);border:1.5px solid rgba(255,255,255,.08);border-radius:9px;font-size:13px;color:#fff;margin-bottom:14px;transition:.18s;}
+.li:focus{outline:none;border-color:rgba(129,140,248,.5);background:rgba(255,255,255,.08);}
+.li::placeholder{color:rgba(255,255,255,.2);}
+.lb{width:100%;padding:11px;border-radius:9px;font-size:14px;font-weight:700;border:none;cursor:pointer;color:#fff;font-family:var(--fd);margin-top:4px;}
+.lb.la{background:linear-gradient(135deg,var(--amber),#FBBF24);color:#060D1F;}
+.lb.lf{background:linear-gradient(135deg,var(--green),#34D399);color:#060D1F;}
+.lb.ls{background:linear-gradient(135deg,var(--in5),var(--in4));}
+.lfoot{text-align:center;margin-top:14px;font-size:12px;color:rgba(255,255,255,.3);}
+.lfoot a{color:var(--cy3);font-weight:600;text-decoration:none;}
+.err{background:rgba(220,38,38,.15);border:1px solid rgba(220,38,38,.3);border-radius:8px;padding:10px 14px;font-size:12px;color:#FCA5A5;margin-bottom:14px;}
+.ll-heading{font-family:var(--fd);font-size:20px;font-weight:800;color:#fff;margin-bottom:4px;}
+.ll-sub{font-size:12px;color:rgba(255,255,255,.35);margin-bottom:20px;}
+</style>
+<div class="bg-mesh"></div>
+<div class="page">
+  <div class="ll-card">
+    <div class="ll-logo">
+      <div class="ll-ic"><svg fill="none" height="18" stroke="#fff" stroke-width="2" viewBox="0 0 24 24" width="18"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"></path></svg></div>
+      <span class="ll-brand">ExamControl <em>AI</em></span>
+    </div>
+
+    <div class="tab-row">
+      <button class="tab-btn ta {% if selected_role == 'admin' %}act{% endif %}" onclick="setRole('admin',this)">⚙ Admin</button>
+      <button class="tab-btn tf {% if selected_role == 'faculty' %}act{% endif %}" onclick="setRole('faculty',this)">📚 Faculty</button>
+      <button class="tab-btn ts {% if selected_role == 'student' %}act{% endif %}" onclick="setRole('student',this)">🎓 Student</button>
+    </div>
+
+    <div class="ll-heading" id="ll-heading">
+      {% if selected_role == 'admin' %}Admin{% elif selected_role == 'faculty' %}Faculty{% else %}Student{% endif %} Sign In
+    </div>
+    <div class="ll-sub">Access your ExamControl portal</div>
+
+    {% if messages %}<div class="err">{% for m in messages %}{{ m }}{% endfor %}</div>{% endif %}
+
+    <form method="post" action="{% url 'login' %}">
+      {% csrf_token %}
+      <input type="hidden" name="role" id="roleInput" value="{{ selected_role }}">
+      <label class="ll">Email Address</label>
+      <input class="li" name="email" placeholder="you@university.edu" required type="email">
+      <label class="ll">Password</label>
+      <input class="li" name="password" placeholder="••••••••" required type="password">
+      <button class="lb {% if selected_role == 'admin' %}la{% elif selected_role == 'faculty' %}lf{% else %}ls{% endif %}" id="ll-btn" type="submit">Sign In →</button>
+    </form>
+
+    <div class="lfoot">
+      New student? <a href="{% url 'register' %}">Register here</a> · 
+      <a href="{% url 'home' %}">Home</a>
+    </div>
+  </div>
+</div>
+<script>
+const roleMap={admin:{heading:'Admin Sign In',btnCls:'lb la',tabCls:'ta'},faculty:{heading:'Faculty Sign In',btnCls:'lb lf',tabCls:'tf'},student:{heading:'Student Sign In',btnCls:'lb ls',tabCls:'ts'}};
+function setRole(r,el){
+  document.getElementById('roleInput').value=r;
+  document.getElementById('ll-heading').textContent=roleMap[r].heading;
+  const btn=document.getElementById('ll-btn');btn.className=roleMap[r].btnCls;
+  document.querySelectorAll('.tab-btn').forEach(t=>t.classList.remove('act'));
+  el.classList.add('act');
+}
+</script>
+{% endblock %}

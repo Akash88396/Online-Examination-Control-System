@@ -1,0 +1,46 @@
+{% extends 'admin_portal/base.html' %}
+{% block title %}Performance Analytics{% endblock %}
+{% block page_title %}Performance Analytics{% endblock %}
+{% with active='analytics' %}
+{% block content %}
+<div class="pg-intro"><h2>Performance Analytics</h2><p>System-wide exam performance insights</p></div>
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><div class="card"><div style="padding:16px 20px"><div style="font-size:11px;font-weight:600;color:var(--g400)">AVG SCORE</div><div style="font-family:var(--fd);font-size:2rem;font-weight:800;color:var(--in5)">{{ avg_score }}%</div></div></div></div>
+  <div class="col-md-3"><div class="card"><div style="padding:16px 20px"><div style="font-size:11px;font-weight:600;color:var(--g400)">PASSED</div><div style="font-family:var(--fd);font-size:2rem;font-weight:800;color:var(--green)">{{ pass_rate }}</div></div></div></div>
+  <div class="col-md-3"><div class="card"><div style="padding:16px 20px"><div style="font-size:11px;font-weight:600;color:var(--g400)">FAILED</div><div style="font-family:var(--fd);font-size:2rem;font-weight:800;color:var(--red)">{{ fail_rate }}</div></div></div></div>
+  <div class="col-md-3"><div class="card"><div style="padding:16px 20px"><div style="font-size:11px;font-weight:600;color:var(--g400)">VIOLATIONS</div><div style="font-family:var(--fd);font-size:2rem;font-weight:800;color:var(--amber)">{{ total_violations }}</div></div></div></div>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="cd-hd"><span class="cd-t">Performance by Subject</span></div>
+      <div style="padding:16px">
+      {% for s in subject_stats %}
+      <div style="margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="font-size:13px;font-weight:600">{{ s.name }}</span><span style="font-size:12px;color:var(--g400)">{{ s.avg_pct|floatformat:1|default:0 }}% avg</span></div>
+        <div style="height:6px;background:var(--g100);border-radius:3px;overflow:hidden"><div style="height:100%;width:{{ s.avg_pct|floatformat:0|default:0 }}%;background:linear-gradient(90deg,var(--in5),var(--cy3));border-radius:3px"></div></div>
+      </div>
+      {% empty %}<div style="color:var(--g400);font-size:13px;padding:12px 0">No data available yet</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="cd-hd"><span class="cd-t">Recent Exams Performance</span></div>
+      <div class="tw"><table class="tbl">
+        <thead><tr><th>Exam</th><th>Subject</th><th>Students</th></tr></thead>
+        <tbody>
+        {% for e in recent_exams %}
+        <tr>
+          <td style="font-size:12px"><strong>{{ e.title|truncatechars:25 }}</strong></td>
+          <td style="font-size:11px;color:var(--g400)">{{ e.subject.code }}</td>
+          <td><span class="badge b-scheduled">{{ e.student_count }}</span></td>
+        </tr>
+        {% empty %}<tr><td colspan="3" style="color:var(--g400);padding:12px;text-align:center">No completed exams yet</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% endwith %}

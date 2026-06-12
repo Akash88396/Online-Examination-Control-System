@@ -1,0 +1,82 @@
+{% extends 'admin_portal/base.html' %}
+{% block title %}User Management{% endblock %}
+{% block page_title %}User Management{% endblock %}
+{% with active='users' %}
+{% block content %}
+<div class="pg-intro"><h2>User Management</h2><p>Manage all students, faculty, and administrators</p></div>
+<div class="card mb-3">
+  <div class="d-flex gap-2 flex-wrap" style="padding:14px 16px">
+    <form method="get" class="d-flex gap-2 flex-wrap flex-grow-1">
+      <div class="hs" style="flex:1;min-width:200px"><svg fill="none" height="14" stroke="var(--g300)" stroke-width="2" viewBox="0 0 24 24" width="14"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line></svg><input name="q" placeholder="Search users…" value="{{ q }}"/></div>
+      <select class="fi" name="role" onchange="this.form.submit()"><option value="">All Roles</option><option value="admin" {% if role_f == 'admin' %}selected{% endif %}>Admin</option><option value="faculty" {% if role_f == 'faculty' %}selected{% endif %}>Faculty</option><option value="student" {% if role_f == 'student' %}selected{% endif %}>Student</option></select>
+      <button class="btn btn-n btn-sm" type="submit">Filter</button>
+      {% if q or role_f %}<a href="{% url 'admin_users' %}" class="btn btn-g btn-sm">Clear</a>{% endif %}
+    </form>
+    <button class="btn btn-n btn-sm" onclick="document.getElementById('addUserModal').style.display='flex'">+ Add User</button>
+  </div>
+</div>
+<div class="card">
+  <div class="tw"><table class="tbl">
+    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Department</th><th>Roll / ID</th><th>Joined</th></tr></thead>
+    <tbody>
+    {% for u in users %}
+    <tr>
+      <td><div style="display:flex;align-items:center;gap:8px">
+        <div class="sb-av {% if u.profile.role == 'admin' %}av-adm{% elif u.profile.role == 'faculty' %}av-fac{% else %}av-std{% endif %}" style="width:30px;height:30px;font-size:10px;border-radius:7px;flex-shrink:0">{{ u.profile.initials }}</div>
+        <strong style="font-size:13px">{{ u.get_full_name|default:u.email }}</strong>
+      </div></td>
+      <td style="font-size:12px;color:var(--g400)">{{ u.email }}</td>
+      <td><span class="badge {% if u.profile.role == 'admin' %}b-warn{% elif u.profile.role == 'faculty' %}b-pass{% else %}b-scheduled{% endif %}">{{ u.profile.role|capfirst }}</span></td>
+      <td style="font-size:12px">{{ u.profile.department|default:"—" }}</td>
+      <td style="font-size:12px;font-family:var(--fm)">{{ u.profile.roll_number|default:u.profile.employee_id|default:"—" }}</td>
+      <td style="font-size:12px;color:var(--g400)">{{ u.date_joined|date:"M d, Y" }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="6" style="text-align:center;padding:24px;color:var(--g400)">No users found</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if users.has_other_pages %}
+  <div style="display:flex;justify-content:center;gap:8px;padding:12px">
+    {% if users.has_previous %}<a href="?page={{ users.previous_page_number }}&role={{ role_f }}&q={{ q }}" class="btn btn-g btn-sm">‹ Prev</a>{% endif %}
+    <span style="padding:6px 12px;font-size:12px;color:var(--g400)">{{ users.number }}/{{ users.paginator.num_pages }}</span>
+    {% if users.has_next %}<a href="?page={{ users.next_page_number }}&role={{ role_f }}&q={{ q }}" class="btn btn-g btn-sm">Next ›</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<!-- Add User Modal -->
+<div id="addUserModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:999;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:16px;padding:28px;width:100%;max-width:480px;max-height:90vh;overflow-y:auto">
+    <div style="font-family:var(--fd);font-size:16px;font-weight:800;color:var(--g900);margin-bottom:20px">Add New User</div>
+    <div class="row g-2 mb-2">
+      <div class="col-6"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:4px">FIRST NAME</label><input id="nu-fn" type="text" style="width:100%;padding:8px 12px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px"></div>
+      <div class="col-6"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:4px">LAST NAME</label><input id="nu-ln" type="text" style="width:100%;padding:8px 12px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px"></div>
+    </div>
+    <div class="mb-2"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:4px">EMAIL</label><input id="nu-email" type="email" style="width:100%;padding:8px 12px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px"></div>
+    <div class="row g-2 mb-2">
+      <div class="col-6"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:4px">ROLE</label>
+        <select id="nu-role" style="width:100%;padding:8px 12px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px">
+          <option value="student">Student</option><option value="faculty">Faculty</option><option value="admin">Admin</option>
+        </select></div>
+      <div class="col-6"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:4px">DEPARTMENT</label><input id="nu-dept" type="text" style="width:100%;padding:8px 12px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px"></div>
+    </div>
+    <div class="mb-2"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:4px">PASSWORD</label><input id="nu-pwd" type="password" value="ExamCtrl@123" style="width:100%;padding:8px 12px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px"></div>
+    <div style="display:flex;gap:10px;margin-top:16px">
+      <button class="btn btn-n" style="flex:1" onclick="addUser()">Add User</button>
+      <button class="btn btn-g" style="flex:1" onclick="document.getElementById('addUserModal').style.display='none'">Cancel</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+async function addUser(){
+  const data={first_name:document.getElementById('nu-fn').value,last_name:document.getElementById('nu-ln').value,email:document.getElementById('nu-email').value,role:document.getElementById('nu-role').value,department:document.getElementById('nu-dept').value,password:document.getElementById('nu-pwd').value};
+  const r=await fetch('/api/user/add/',{method:'POST',headers:{'X-CSRFToken':getCsrf(),'Content-Type':'application/json'},body:JSON.stringify(data)});
+  const d=await r.json();
+  if(d.status==='ok'){location.reload();}else{alert(d.message||'Error adding user');}
+}
+</script>
+{% endblock %}
+{% endwith %}

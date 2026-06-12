@@ -1,0 +1,107 @@
+{% extends 'admin_portal/base.html' %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block page_title %}Admin Dashboard{% endblock %}
+{% with active='dashboard' %}
+{% block content %}
+<div class="pg-intro"><h2>Dashboard</h2><p>System overview and real-time statistics</p></div>
+
+<!-- Stat Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-xl-3 col-md-6">
+    <div class="card"><div class="cd-hd"><span class="cd-t">Total Students</span></div>
+      <div style="padding:16px 20px"><div style="font-family:var(--fd);font-size:2rem;font-weight:800;color:var(--g900)">{{ total_students }}</div>
+        <div style="font-size:12px;color:var(--g400);margin-top:4px">Registered learners</div></div></div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="card"><div class="cd-hd"><span class="cd-t">Faculty Members</span></div>
+      <div style="padding:16px 20px"><div style="font-family:var(--fd);font-size:2rem;font-weight:800;color:var(--in5)">{{ total_faculty }}</div>
+        <div style="font-size:12px;color:var(--g400);margin-top:4px">Active educators</div></div></div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="card"><div class="cd-hd"><span class="cd-t">Total Exams</span></div>
+      <div style="padding:16px 20px">
+        <div style="font-family:var(--fd);font-size:2rem;font-weight:800;color:var(--g900)">{{ total_exams }}</div>
+        {% if live_exams %}<span class="badge b-live">● {{ live_exams }} Live Now</span>{% else %}<div style="font-size:12px;color:var(--g400);margin-top:4px">{{ total_subjects }} subjects</div>{% endif %}
+      </div></div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="card"><div class="cd-hd"><span class="cd-t">Violations Pending</span></div>
+      <div style="padding:16px 20px"><div style="font-family:var(--fd);font-size:2rem;font-weight:800;color:{% if pending_violations %}var(--red){% else %}var(--green){% endif %}">{{ pending_violations }}</div>
+        <div style="font-size:12px;color:var(--g400);margin-top:4px">Unreviewed flags</div></div></div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <!-- Recent Exams -->
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="cd-hd d-flex align-items-center justify-content-between">
+        <span class="cd-t">Recent Exams</span>
+        <a href="{% url 'admin_exams' %}" class="btn btn-g btn-sm">View All</a>
+      </div>
+      <div class="tw">
+        <table class="tbl">
+          <thead><tr><th>Exam ID</th><th>Title</th><th>Subject</th><th>Faculty</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody>
+          {% for exam in recent_exams %}
+          <tr>
+            <td><span class="tid">{{ exam.exam_id }}</span></td>
+            <td><strong>{{ exam.title|truncatechars:30 }}</strong></td>
+            <td style="font-size:12px">{{ exam.subject.code }}</td>
+            <td style="font-size:12px">{{ exam.faculty.get_full_name|truncatechars:20 }}</td>
+            <td><span class="badge {{ exam.status_badge }}">{% if exam.status == 'live' %}● {% endif %}{{ exam.get_status_display }}</span></td>
+            <td>
+              {% if exam.status == 'live' %}
+              <a href="{% url 'admin_proctor' %}?exam={{ exam.id }}" class="btn btn-c btn-xs">Proctor</a>
+              {% else %}
+              <a href="{% url 'admin_exams' %}" class="btn btn-g btn-xs">View</a>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" style="text-align:center;color:var(--g400);padding:24px">No exams yet</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Violations -->
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="cd-hd d-flex align-items-center justify-content-between">
+        <span class="cd-t">Recent Violations</span>
+        <a href="{% url 'admin_proctor' %}" class="btn btn-g btn-sm">View All</a>
+      </div>
+      {% for log in violations %}
+      <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 16px;border-bottom:1px solid var(--g100)">
+        <div style="width:32px;height:32px;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px;background:{% if log.severity == 'critical' %}var(--rbg){% elif log.severity == 'high' %}var(--rbg){% else %}var(--abg){% endif %}">⚠</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:600;color:var(--g900)">{{ log.student.get_full_name }}</div>
+          <div style="font-size:11px;color:var(--g400)">{{ log.get_event_type_display }} · {{ log.exam.title|truncatechars:25 }}</div>
+          <div style="font-size:10px;color:var(--g300);margin-top:2px">{{ log.timestamp|date:"M d, H:i" }}</div>
+        </div>
+        <span class="badge {{ log.severity_badge }}">{{ log.get_severity_display }}</span>
+      </div>
+      {% empty %}
+      <div style="padding:24px;text-align:center;color:var(--g400);font-size:13px">✅ No violations flagged</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="card">
+  <div class="cd-hd"><span class="cd-t">Quick Actions</span></div>
+  <div style="padding:16px;display:flex;flex-wrap:wrap;gap:10px">
+    <a href="{% url 'admin_users' %}" class="btn btn-n btn-sm">+ Add User</a>
+    <a href="{% url 'admin_subjects' %}" class="btn btn-n btn-sm">+ Add Subject</a>
+    <a href="{% url 'admin_qbank' %}" class="btn btn-n btn-sm">+ Add Question</a>
+    <a href="{% url 'admin_exams' %}" class="btn btn-n btn-sm">Schedule Exam</a>
+    <a href="{% url 'admin_results' %}" class="btn btn-g btn-sm">View Results</a>
+    <a href="{% url 'admin_analytics' %}" class="btn btn-g btn-sm">Analytics</a>
+  </div>
+</div>
+{% endblock %}
+{% endwith %}

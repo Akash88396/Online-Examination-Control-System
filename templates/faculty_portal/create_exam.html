@@ -1,0 +1,60 @@
+{% extends 'faculty_portal/base.html' %}
+{% block title %}Create Exam{% endblock %}
+{% block page_title %}Create Exam{% endblock %}
+{% with active='create_exam' %}
+{% block content %}
+<div class="pg-intro"><h2>Create New Exam</h2><p>Set up an exam with questions and proctoring settings</p></div>
+<form method="post" action="{% url 'faculty_create_exam' %}">
+  {% csrf_token %}
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div class="card" style="padding:24px;margin-bottom:14px">
+        <div style="font-family:var(--fd);font-size:14px;font-weight:700;color:var(--g900);margin-bottom:16px">Basic Information</div>
+        <div class="mb-3"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:5px;text-transform:uppercase">EXAM TITLE *</label><input name="title" class="fi" style="width:100%" placeholder="e.g. CS301 Final Examination" required></div>
+        <div class="row g-2 mb-3">
+          <div class="col-6"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:5px;text-transform:uppercase">SUBJECT *</label>
+            <select name="subject" class="fi" style="width:100%" required>
+              <option value="">Select subject…</option>
+              {% for s in subjects %}<option value="{{ s.id }}">{{ s.code }} — {{ s.name }}</option>{% endfor %}
+            </select></div>
+          <div class="col-6"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:5px;text-transform:uppercase">PROCTORING</label>
+            <select name="proctoring_mode" class="fi" style="width:100%">
+              {% for v,l in proctor_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+            </select></div>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:5px;text-transform:uppercase">START TIME *</label><input name="start_time" type="datetime-local" class="fi" style="width:100%" min="{{ tomorrow }}" required></div>
+          <div class="col-6"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:5px;text-transform:uppercase">END TIME *</label><input name="end_time" type="datetime-local" class="fi" style="width:100%" required></div>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-4"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:5px;text-transform:uppercase">DURATION (min)</label><input name="duration_minutes" type="number" class="fi" value="120" min="15" style="width:100%"></div>
+          <div class="col-4"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:5px;text-transform:uppercase">TOTAL MARKS</label><input name="total_marks" type="number" class="fi" value="100" style="width:100%"></div>
+          <div class="col-4"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:5px;text-transform:uppercase">PASS MARKS</label><input name="pass_marks" type="number" class="fi" value="40" style="width:100%"></div>
+        </div>
+        <div class="mb-3"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:5px;text-transform:uppercase">INSTRUCTIONS</label><textarea name="instructions" class="fi" rows="3" style="width:100%;resize:vertical" placeholder="Instructions for students…"></textarea></div>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--g700)"><input type="checkbox" name="randomize_questions" checked> Randomize question order for each student</label>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card" style="padding:20px;margin-bottom:14px">
+        <div style="font-family:var(--fd);font-size:14px;font-weight:700;color:var(--g900);margin-bottom:14px">Select Questions</div>
+        <div style="font-size:12px;color:var(--g400);margin-bottom:10px">{{ questions|length }} questions available</div>
+        <div style="max-height:320px;overflow-y:auto">
+        {% for q in questions %}
+        <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;padding:8px 6px;border-radius:6px;margin-bottom:4px;border:1px solid var(--g100)">
+          <input type="checkbox" name="question_ids" value="{{ q.id }}" style="margin-top:2px;flex-shrink:0">
+          <div style="min-width:0"><div style="font-size:12px;color:var(--g700);line-height:1.4">{{ q.question_text|truncatechars:60 }}</div>
+            <div style="font-size:10px;color:var(--g400);margin-top:2px">{{ q.subject.code }} · {{ q.get_difficulty_display }} · {{ q.marks }} marks</div></div>
+        </label>
+        {% empty %}
+        <div style="color:var(--g400);font-size:12px;padding:8px">No questions available. <a href="{% url 'faculty_qbank' %}" style="color:var(--in5)">Add questions first →</a></div>
+        {% endfor %}
+        </div>
+      </div>
+      <button class="btn btn-n" style="width:100%;padding:12px;font-size:14px" type="submit">Create Exam →</button>
+      <a href="{% url 'faculty_dashboard' %}" class="btn btn-g" style="width:100%;padding:11px;text-align:center;display:block;margin-top:8px">Cancel</a>
+    </div>
+  </div>
+</form>
+{% endblock %}
+{% endwith %}

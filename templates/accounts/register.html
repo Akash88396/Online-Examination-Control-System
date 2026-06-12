@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block title %}Student Register{% endblock %}
+{% block body %}
+<style>
+:root{--s900:#060D1F;--in5:#4338CA;--in4:#6366F1;--in3:#818CF8;--cy3:#22D3EE;--fd:'Outfit',sans-serif;--fb:'DM Sans',sans-serif;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:var(--fb);min-height:100vh;background:var(--s900);display:flex;align-items:center;justify-content:center;padding:24px;}
+.bg-mesh{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse at 20% 50%,rgba(117, 195, 226, 0.35),transparent 55%);}
+.page{position:relative;z-index:1;width:100%;max-width:520px;}
+.card{background:rgba(3, 3, 3, 0.705) !important;border:1.5px solid rgba(255,255,255,.1);border-radius:20px;padding:36px 32px;color:black;}
+.ll-logo{display:flex;align-items:center;gap:10px;margin-bottom:24px;}
+.ll-ic{width:38px;height:38px;background:linear-gradient(135deg,var(--in5),var(--in4));border-radius:10px;display:flex;align-items:center;justify-content:center;}
+.ll-brand{font-family:var(--fd);font-size:16px;font-weight:800;color:#fff;}
+.ll-brand em{font-style:normal;color:var(--cy3);}
+.heading{font-family:var(--fd);font-size:20px;font-weight:800;color:#fff;margin-bottom:4px;}
+.sub{font-size:12px;color:rgba(255,255,255,.35);margin-bottom:22px;}
+.ll{display:block;font-size:12px;font-weight:600;color:rgba(255,255,255,.4);margin-bottom:5px;letter-spacing:.03em;text-transform:uppercase;}
+.li{width:100%;padding:10px 13px;background:rgba(255,255,255,.05);border:1.5px solid rgba(255,255,255,.08);border-radius:9px;font-size:13px;color:#fff;margin-bottom:12px;transition:.18s;}
+.li:focus{outline:none;border-color:rgba(129,140,248,.5);}
+.li::placeholder,.li option{color:rgba(255,255,255,.3);}
+.li option{background:#0F1C45;color:#fff;}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.lb{width:100%;padding:11px;border-radius:9px;font-size:14px;font-weight:700;border:none;cursor:pointer;color:#fff;font-family:var(--fd);background:linear-gradient(135deg,var(--in5),var(--in4));margin-top:4px;}
+.err{background:rgba(220,38,38,.15);border:1px solid rgba(220,38,38,.3);border-radius:8px;padding:10px 14px;font-size:12px;color:#FCA5A5;margin-bottom:14px;}
+.lfoot{text-align:center;margin-top:14px;font-size:12px;color:rgba(255,255,255,.3);}
+.lfoot a{color:var(--cy3);font-weight:600;text-decoration:none;}
+</style>
+<div class="bg-mesh"></div>
+<div class="page">
+  <div class="card">
+    <div class="ll-logo">
+      <div class="ll-ic"><svg fill="none" height="18" stroke="#fff" stroke-width="2" viewBox="0 0 24 24" width="18"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"></path></svg></div>
+      <span class="ll-brand">ExamControl <em>AI</em></span>
+    </div>
+    <div class="heading">Student Registration</div>
+    <div class="sub">Create your student account to access exams</div>
+
+    {% if messages %}<div class="err">{% for m in messages %}{{ m }}{% endfor %}</div>{% endif %}
+
+    <form method="post" action="{% url 'register' %}">
+      {% csrf_token %}
+      <div class="row2">
+        <div><label class="ll">First Name</label><input class="li" name="first_name" placeholder="Rahul" required type="text"></div>
+        <div><label class="ll">Last Name</label><input class="li" name="last_name" placeholder="Kumar" required type="text"></div>
+      </div>
+      <label class="ll">Email Address</label>
+      <input class="li" name="email" placeholder="rahul@university.edu" required type="email">
+      <div class="row2">
+        <div><label class="ll">Roll Number</label><input class="li" name="roll_number" placeholder="CS2021001"></div>
+        <div><label class="ll">Year of Study</label>
+          <select class="li" name="year_of_study">
+            <option value="1">Year 1</option><option value="2">Year 2</option>
+            <option value="3">Year 3</option><option value="4">Year 4</option>
+          </select>
+        </div>
+      </div>
+      <label class="ll">Department</label>
+      <input class="li" name="department" placeholder="e.g. Computer Science">
+      <div class="row2">
+        <div><label class="ll">Password</label><input class="li" name="password" placeholder="Min 8 chars" required type="password" minlength="8"></div>
+        <div><label class="ll">Confirm Password</label><input class="li" name="confirm_password" placeholder="Re-enter" required type="password"></div>
+      </div>
+      <button class="lb" type="submit">Create Account →</button>
+    </form>
+    <div class="lfoot">Already registered? <a href="{% url 'login' %}?role=student">Sign in here</a></div>
+  </div>
+</div>
+{% endblock %}

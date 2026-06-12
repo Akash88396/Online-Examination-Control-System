@@ -1,0 +1,66 @@
+{% extends 'admin_portal/base.html' %}
+{% block title %}Exam Scheduling{% endblock %}
+{% block page_title %}Exam Scheduling{% endblock %}
+{% with active='exams' %}
+{% block content %}
+<div class="pg-intro"><h2>Exam Scheduling</h2><p>Schedule and manage all examinations</p></div>
+<div class="card mb-3">
+  <div class="d-flex gap-2 flex-wrap" style="padding:14px 16px">
+    <form method="get" class="d-flex gap-2 flex-wrap flex-grow-1">
+      <div class="hs" style="flex:1;min-width:180px"><svg fill="none" height="14" stroke="var(--g300)" stroke-width="2" viewBox="0 0 24 24" width="14"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line></svg><input name="q" placeholder="Search exams…" value="{{ q }}"/></div>
+      <select class="fi" name="status" onchange="this.form.submit()"><option value="">All Status</option>{% for v,l in status_choices %}<option value="{{ v }}" {% if status_f == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <button class="btn btn-n btn-sm" type="submit">Filter</button>
+      {% if q or status_f %}<a href="{% url 'admin_exams' %}" class="btn btn-g btn-sm">Clear</a>{% endif %}
+    </form>
+  </div>
+</div>
+<div class="card">
+  <div class="cd-hd"><span class="cd-t">All Exams ({{ exams.paginator.count }})</span></div>
+  <div class="tw"><table class="tbl">
+    <thead><tr><th>Exam ID</th><th>Title</th><th>Subject</th><th>Faculty</th><th>Date/Time</th><th>Duration</th><th>Students</th><th>Proctoring</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for exam in exams %}
+    <tr>
+      <td><span class="tid">{{ exam.exam_id }}</span></td>
+      <td><strong>{{ exam.title|truncatechars:25 }}</strong></td>
+      <td style="font-size:12px">{{ exam.subject.name|truncatechars:20 }}</td>
+      <td style="font-size:12px">{{ exam.faculty.get_full_name|truncatechars:18 }}</td>
+      <td style="font-size:12px">{{ exam.start_time|date:"d M · g:i A" }}</td>
+      <td style="font-size:12px">{{ exam.duration_minutes }} min</td>
+      <td style="font-size:12px">{{ exam.sub_count }}</td>
+      <td><span class="badge b-pass">{{ exam.proctor_label }}</span></td>
+      <td><span class="badge {{ exam.status_badge }}" id="est-{{ exam.id }}">{% if exam.status == 'live' %}● {% endif %}{{ exam.get_status_display }}</span></td>
+      <td>
+        <div class="d-flex gap-1">
+          {% if exam.status == 'scheduled' %}<button class="btn btn-c btn-xs" onclick="setStatus({{ exam.id }},'live')">Go Live</button>{% endif %}
+          {% if exam.status == 'live' %}<a href="{% url 'admin_proctor' %}?exam={{ exam.id }}" class="btn btn-c btn-xs">Proctor</a>
+          <button class="btn btn-g btn-xs" onclick="setStatus({{ exam.id }},'completed')">End</button>{% endif %}
+          {% if exam.status == 'completed' %}<a href="{% url 'admin_results' %}?exam={{ exam.id }}" class="btn btn-g btn-xs">Results</a>{% endif %}
+        </div>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="10" style="text-align:center;padding:24px;color:var(--g400)">No exams found</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if exams.has_other_pages %}
+  <div style="display:flex;justify-content:center;gap:8px;padding:12px">
+    {% if exams.has_previous %}<a href="?page={{ exams.previous_page_number }}&status={{ status_f }}&q={{ q }}" class="btn btn-g btn-sm">‹</a>{% endif %}
+    <span style="padding:6px 12px;font-size:12px;color:var(--g400)">{{ exams.number }}/{{ exams.paginator.num_pages }}</span>
+    {% if exams.has_next %}<a href="?page={{ exams.next_page_number }}&status={{ status_f }}&q={{ q }}" class="btn btn-g btn-sm">›</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+async function setStatus(id, status){
+  if(!confirm(`Change exam status to "${status}"?`))return;
+  const r=await fetch(`/api/exam/${id}/status/`,{method:'POST',headers:{'X-CSRFToken':getCsrf(),'Content-Type':'application/json'},body:JSON.stringify({status})});
+  const d=await r.json();
+  if(d.status==='ok')location.reload();
+}
+</script>
+{% endblock %}
+{% endwith %}

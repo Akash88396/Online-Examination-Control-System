@@ -1,0 +1,181 @@
+{% extends 'faculty_portal/base.html' %}
+{% block title %}Flagged Questions{% endblock %}
+{% block page_title %}Flagged Questions{% endblock %}
+{% with active='flagged' %}
+{% block content %}
+<div class="pg-intro">
+  <h2>🚩 Flagged Questions</h2>
+  <p>Questions flagged by students during exams — review and resolve issues</p>
+</div>
+
+<!-- Stats row -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="card text-center" style="padding:18px 12px;">
+      <div style="font-size:26px;font-weight:800;color:#4338CA;">{{ total_flags }}</div>
+      <div style="font-size:11px;color:var(--g400);font-weight:600;margin-top:2px;">TOTAL FLAGS</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card text-center" style="padding:18px 12px;">
+      <div style="font-size:26px;font-weight:800;color:#F59E0B;">{{ unresolved }}</div>
+      <div style="font-size:11px;color:var(--g400);font-weight:600;margin-top:2px;">UNRESOLVED</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card text-center" style="padding:18px 12px;">
+      <div style="font-size:26px;font-weight:800;color:#059669;">{{ total_flags|add:"-"|add:unresolved|default:"0" }}</div>
+      <div style="font-size:11px;color:var(--g400);font-weight:600;margin-top:2px;">RESOLVED</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card text-center" style="padding:18px 12px;">
+      <div style="font-size:26px;font-weight:800;color:#6366f1;">{{ my_exams.count }}</div>
+      <div style="font-size:11px;color:var(--g400);font-weight:600;margin-top:2px;">EXAMS</div>
+    </div>
+  </div>
+</div>
+
+<!-- Filter bar -->
+<div class="d-flex gap-2 flex-wrap align-items-center mb-3">
+  <form method="get" class="d-flex gap-2">
+    <select class="fi" name="exam" onchange="this.form.submit()">
+      <option value="">All Exams</option>
+      {% for ex in my_exams %}
+      <option value="{{ ex.id }}" {% if exam_f == ex.id|stringformat:"s" %}selected{% endif %}>{{ ex.exam_id }}: {{ ex.title|truncatechars:30 }}</option>
+      {% endfor %}
+    </select>
+    <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--g400);cursor:pointer;padding:0 8px;">
+      <input type="checkbox" name="resolved" value="1" {% if show_resolved %}checked{% endif %} onchange="this.form.submit()"> Show Resolved
+    </label>
+  </form>
+  {% if exam_f %}
+  <button id="loadLiveBtn" class="btn btn-n btn-sm" onclick="loadLiveFlags({{ exam_f }})">🔄 Live Refresh</button>
+  {% endif %}
+</div>
+
+<!-- Flags Table -->
+<div class="card">
+  {% if flags %}
+  <div class="tw"><table class="tbl">
+    <thead>
+      <tr>
+        <th>Question</th>
+        <th>Student</th>
+        <th>Exam</th>
+        <th>Reason</th>
+        <th>Note</th>
+        <th>Flagged At</th>
+        <th>Status</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody id="flagsBody">
+    {% for flag in flags %}
+    <tr id="flag-row-{{ flag.id }}">
+      <td style="max-width:200px;">
+        <div style="font-size:12px;font-weight:700;color:var(--g900);margin-bottom:2px;">Q{{ flag.question.id }}</div>
+        <div style="font-size:11px;color:var(--g400);line-height:1.5;">{{ flag.question.question_text|truncatechars:60 }}</div>
+        <div style="margin-top:4px;">
+          <span class="badge b-scheduled" style="font-size:10px;">{{ flag.question.subject.code }}</span>
+          <span class="badge b-warn" style="font-size:10px;">{{ flag.question.get_difficulty_display }}</span>
+        </div>
+      </td>
+      <td>
+        <div style="font-size:12px;font-weight:700;color:var(--g900);">{{ flag.submission.student.get_full_name }}</div>
+        <div style="font-size:11px;color:var(--g400);">{{ flag.submission.student.email }}</div>
+      </td>
+      <td style="font-size:12px;">
+        <div style="font-weight:700;color:var(--g900);">{{ flag.submission.exam.exam_id }}</div>
+        <div style="color:var(--g400);">{{ flag.submission.exam.title|truncatechars:25 }}</div>
+      </td>
+      <td>
+        <span class="badge {{ flag.reason_badge }}" style="font-size:10px;">
+          {% if flag.reason == 'unclear' %}❓ Unclear
+          {% elif flag.reason == 'error' %}🚨 Error
+          {% elif flag.reason == 'review' %}🔄 Review
+          {% else %}💬 Other{% endif %}
+        </span>
+      </td>
+      <td style="font-size:11px;color:var(--g400);max-width:140px;">{{ flag.note|default:"—" }}</td>
+      <td style="font-size:11px;color:var(--g400);white-space:nowrap;">{{ flag.flagged_at|date:"M d, H:i" }}</td>
+      <td>
+        {% if flag.is_resolved %}
+        <span class="badge b-pass">✓ Resolved</span>
+        {% else %}
+        <span class="badge b-warn">⏳ Open</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if not flag.is_resolved %}
+        <button class="btn btn-n btn-xs" onclick="resolveFlag({{ flag.id }})">✓ Resolve</button>
+        {% else %}
+        <span style="font-size:10px;color:var(--g300);">by {{ flag.resolved_by.get_full_name|default:"—" }}</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div style="text-align:center;padding:40px;color:var(--g400);">
+    <div style="font-size:2.5rem;margin-bottom:12px;">🚩</div>
+    <div style="font-size:14px;font-weight:600;">No flagged questions found</div>
+    <div style="font-size:12px;margin-top:6px;">Students can flag questions during exams to report issues</div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Question Detail Modal -->
+<div id="qModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:999;align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:16px;padding:28px;width:100%;max-width:540px;max-height:85vh;overflow-y:auto;">
+    <div id="qModalContent"></div>
+    <button onclick="document.getElementById('qModal').style.display='none'" style="margin-top:16px;width:100%;padding:10px;border:1.5px solid #e5e7eb;border-radius:8px;font-weight:600;cursor:pointer;background:#fff;">Close</button>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function resolveFlag(id) {
+  if (!confirm('Mark this flag as resolved?')) return;
+  const r = await fetch(`/api/flag/${id}/resolve/`, {
+    method:'POST', headers:{'X-CSRFToken':getCsrf(),'Content-Type':'application/json'}, body:'{}'
+  });
+  const d = await r.json();
+  if (d.status === 'ok') {
+    const row = document.getElementById('flag-row-'+id);
+    if (row) row.style.opacity = '.4';
+    const btn = row?.querySelector('button');
+    if (btn) btn.replaceWith(Object.assign(document.createElement('span'), { className:'badge b-pass', textContent:'✓ Resolved' }));
+  }
+}
+
+async function loadLiveFlags(examId) {
+  const r = await fetch(`/api/exam/${examId}/flags/`);
+  const d = await r.json();
+  if (d.status !== 'ok') return;
+  const body = document.getElementById('flagsBody');
+  if (!body || d.flags.length === 0) return;
+  // Append new rows not already shown
+  const shown = new Set([...body.querySelectorAll('tr')].map(r=>r.id));
+  d.flags.forEach(f => {
+    if (!shown.has('flag-row-'+f.id)) {
+      const tr = document.createElement('tr');
+      tr.id = 'flag-row-'+f.id;
+      tr.innerHTML = `<td><div style="font-size:12px;font-weight:700;">Q${f.question__id}</div><div style="font-size:11px;color:#9ca3af;">${f.question__question_text?.substring(0,60)}…</div></td>
+        <td style="font-size:12px;">${f.submission__student__first_name} ${f.submission__student__last_name}</td>
+        <td style="font-size:12px;">—</td>
+        <td><span class="badge b-warn">${f.reason}</span></td>
+        <td style="font-size:11px;">${f.note||'—'}</td>
+        <td style="font-size:11px;">${new Date(f.flagged_at).toLocaleTimeString()}</td>
+        <td><span class="badge b-warn">⏳ Open</span></td>
+        <td><button class="btn btn-n btn-xs" onclick="resolveFlag(${f.id})">✓ Resolve</button></td>`;
+      body.prepend(tr);
+    }
+  });
+  alert(`Refreshed. ${d.flags.length} active flags found.`);
+}
+</script>
+{% endblock %}
+{% endwith %}

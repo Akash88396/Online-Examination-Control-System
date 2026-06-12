@@ -1,0 +1,67 @@
+{% extends 'admin_portal/base.html' %}
+{% block title %}Subjects & Courses{% endblock %}
+{% block page_title %}Subjects & Courses{% endblock %}
+{% with active='subjects' %}
+{% block content %}
+<div class="pg-intro"><h2>Subjects &amp; Courses</h2><p>Manage all subjects and course assignments</p></div>
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <form method="get" class="d-flex gap-2">
+    <div class="hs"><svg fill="none" height="14" stroke="var(--g300)" stroke-width="2" viewBox="0 0 24 24" width="14"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line></svg><input name="q" placeholder="Search subjects…" value="{{ q }}"/></div>
+    <button class="btn btn-n btn-sm" type="submit">Search</button>
+  </form>
+  <button class="btn btn-n btn-sm" onclick="document.getElementById('addSubjModal').style.display='flex'">+ Add Subject</button>
+</div>
+<div class="card">
+  <div class="tw"><table class="tbl">
+    <thead><tr><th>Code</th><th>Subject Name</th><th>Department</th><th>Faculty</th><th>Credits</th><th>Questions</th><th>Exams</th></tr></thead>
+    <tbody>
+    {% for s in subjects %}
+    <tr>
+      <td><span class="tid">{{ s.code }}</span></td>
+      <td><strong style="font-size:13px">{{ s.name }}</strong></td>
+      <td style="font-size:12px;color:var(--g400)">{{ s.department|default:"—" }}</td>
+      <td style="font-size:12px">{{ s.faculty.get_full_name|default:"Unassigned" }}</td>
+      <td style="font-size:12px;text-align:center">{{ s.credits }}</td>
+      <td style="font-size:12px;text-align:center"><span class="badge b-scheduled">{{ s.q_count }}</span></td>
+      <td style="font-size:12px;text-align:center"><span class="badge b-pass">{{ s.ex_count }}</span></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="7" style="text-align:center;padding:24px;color:var(--g400)">No subjects yet. Add one to get started.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+<!-- Add Subject Modal -->
+<div id="addSubjModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:999;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:16px;padding:28px;width:100%;max-width:440px">
+    <div style="font-family:var(--fd);font-size:16px;font-weight:800;margin-bottom:20px">Add Subject</div>
+    <div class="row g-2 mb-2">
+      <div class="col-4"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:4px">CODE *</label><input id="s-code" type="text" placeholder="CS301" style="width:100%;padding:8px 10px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px"></div>
+      <div class="col-8"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:4px">SUBJECT NAME *</label><input id="s-name" type="text" placeholder="Data Structures" style="width:100%;padding:8px 10px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px"></div>
+    </div>
+    <div class="row g-2 mb-2">
+      <div class="col-8"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:4px">DEPARTMENT</label><input id="s-dept" type="text" placeholder="Computer Science" style="width:100%;padding:8px 10px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px"></div>
+      <div class="col-4"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:4px">CREDITS</label><input id="s-credits" type="number" value="3" style="width:100%;padding:8px 10px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px"></div>
+    </div>
+    <div class="mb-2"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:4px">ASSIGN FACULTY</label>
+      <select id="s-faculty" style="width:100%;padding:8px 10px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px">
+        <option value="">— Unassigned —</option>
+        {% for f in faculty_list %}<option value="{{ f.id }}">{{ f.get_full_name }}</option>{% endfor %}
+      </select></div>
+    <div style="display:flex;gap:10px;margin-top:16px">
+      <button style="flex:1;padding:10px;background:var(--in5);color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer" onclick="addSubject()">Add Subject</button>
+      <button style="flex:1;padding:10px;background:var(--g100);border:none;border-radius:8px;font-weight:700;cursor:pointer" onclick="document.getElementById('addSubjModal').style.display='none'">Cancel</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+async function addSubject(){
+  const data={code:document.getElementById('s-code').value,name:document.getElementById('s-name').value,department:document.getElementById('s-dept').value,credits:document.getElementById('s-credits').value,faculty_id:document.getElementById('s-faculty').value};
+  const r=await fetch('/api/subject/add/',{method:'POST',headers:{'X-CSRFToken':getCsrf(),'Content-Type':'application/json'},body:JSON.stringify(data)});
+  const d=await r.json();if(d.status==='ok'){location.reload();}
+}
+</script>
+{% endblock %}
+{% endwith %}

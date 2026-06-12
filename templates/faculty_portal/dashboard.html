@@ -1,0 +1,58 @@
+{% extends 'faculty_portal/base.html' %}
+{% block title %}Faculty Dashboard{% endblock %}
+{% block page_title %}Faculty Dashboard{% endblock %}
+{% with active='dashboard' %}
+{% block content %}
+<div class="pg-intro"><h2>Faculty Dashboard</h2><p>Manage your exams and review student performance</p></div>
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><div class="card"><div style="padding:16px 20px"><div style="font-size:11px;font-weight:600;color:var(--g400)">LIVE EXAMS</div><div style="font-family:var(--fd);font-size:2rem;font-weight:800;color:var(--red)">{{ live_exams }}</div></div></div></div>
+  <div class="col-md-3"><div class="card"><div style="padding:16px 20px"><div style="font-size:11px;font-weight:600;color:var(--g400)">TOTAL EXAMS</div><div style="font-family:var(--fd);font-size:2rem;font-weight:800;color:var(--g900)">{{ total_exams }}</div></div></div></div>
+  <div class="col-md-3"><div class="card"><div style="padding:16px 20px"><div style="font-size:11px;font-weight:600;color:var(--g400)">MY QUESTIONS</div><div style="font-family:var(--fd);font-size:2rem;font-weight:800;color:var(--in5)">{{ my_questions }}</div></div></div></div>
+  <div class="col-md-3"><div class="card"><div style="padding:16px 20px"><div style="font-size:11px;font-weight:600;color:var(--g400)">SUBMISSIONS</div><div style="font-family:var(--fd);font-size:2rem;font-weight:800;color:var(--green)">{{ total_submissions }}</div></div></div></div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="cd-hd d-flex align-items-center justify-content-between">
+        <span class="cd-t">My Exams</span>
+        <a href="{% url 'faculty_create_exam' %}" class="btn btn-n btn-sm">+ Create</a>
+      </div>
+      <div class="tw"><table class="tbl">
+        <thead><tr><th>Exam ID</th><th>Title</th><th>Subject</th><th>Date</th><th>Status</th></tr></thead>
+        <tbody>
+        {% for exam in my_exams %}
+        <tr>
+          <td><span class="tid">{{ exam.exam_id }}</span></td>
+          <td><strong style="font-size:13px">{{ exam.title|truncatechars:28 }}</strong></td>
+          <td style="font-size:12px">{{ exam.subject.code }}</td>
+          <td style="font-size:12px;color:var(--g400)">{{ exam.start_time|date:"M d, g:i A" }}</td>
+          <td><span class="badge {{ exam.status_badge }}">{% if exam.status == 'live' %}● {% endif %}{{ exam.get_status_display }}</span></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" style="text-align:center;padding:20px;color:var(--g400)">No exams yet. <a href="{% url 'faculty_create_exam' %}" style="color:var(--in5);font-weight:600">Create one →</a></td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="cd-hd d-flex align-items-center justify-content-between">
+        <span class="cd-t">Recent Results</span>
+        <a href="{% url 'faculty_results' %}" class="btn btn-g btn-sm">View All</a>
+      </div>
+      {% for sub in recent_results %}
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--g100)">
+        <div><div style="font-size:13px;font-weight:600;color:var(--g900)">{{ sub.student.get_full_name }}</div>
+          <div style="font-size:11px;color:var(--g400)">{{ sub.exam.title|truncatechars:25 }}</div></div>
+        <div style="text-align:right"><div style="font-family:var(--fm);font-weight:700;color:{% if sub.is_passed %}var(--green){% else %}var(--red){% endif %}">{{ sub.percentage|floatformat:1 }}%</div>
+          <div style="font-size:10px;color:var(--g400)">{{ sub.grade|default:"—" }}</div></div>
+      </div>
+      {% empty %}
+      <div style="padding:20px;text-align:center;font-size:13px;color:var(--g400)">No results yet</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% endwith %}

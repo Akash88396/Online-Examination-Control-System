@@ -1,0 +1,76 @@
+{% extends 'faculty_portal/base.html' %}
+{% block title %}My Question Bank{% endblock %}
+{% block page_title %}Question Bank{% endblock %}
+{% with active='qbank' %}
+{% block content %}
+<div class="pg-intro"><h2>My Question Bank</h2><p>Manage questions for your exams</p></div>
+<div class="d-flex gap-2 flex-wrap justify-content-between mb-3">
+  <form method="get" class="d-flex gap-2">
+    <div class="hs"><svg fill="none" height="14" stroke="var(--g300)" stroke-width="2" viewBox="0 0 24 24" width="14"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line></svg><input name="q" placeholder="Search questions…" value="{{ q }}"/></div>
+    <select class="fi" name="subject" onchange="this.form.submit()"><option value="">All Subjects</option>{% for s in subjects %}<option value="{{ s.id }}" {% if subj_f == s.id|stringformat:"s" %}selected{% endif %}>{{ s.code }}</option>{% endfor %}</select>
+    <button class="btn btn-n btn-sm" type="submit">Filter</button>
+  </form>
+  <button class="btn btn-n btn-sm" onclick="document.getElementById('fqModal').style.display='flex'">+ Add Question</button>
+</div>
+<div class="card">
+  <div class="tw"><table class="tbl">
+    <thead><tr><th>Q ID</th><th>Question</th><th>Type</th><th>Subject</th><th>Marks</th><th>Difficulty</th><th>Action</th></tr></thead>
+    <tbody>
+    {% for q in questions %}
+    <tr id="fq-{{ q.id }}">
+      <td><span class="tid">Q{{ q.id }}</span></td>
+      <td style="font-size:13px;max-width:260px">{{ q.question_text|truncatechars:60 }}</td>
+      <td><span class="badge {{ q.type_badge }}">{{ q.get_question_type_display }}</span></td>
+      <td style="font-size:12px">{{ q.subject.code }}</td>
+      <td style="font-weight:700;font-size:12px">{{ q.marks }}</td>
+      <td><span class="badge {{ q.difficulty_badge }}">{{ q.get_difficulty_display }}</span></td>
+      <td><button class="btn btn-danger btn-xs" onclick="delQ({{ q.id }})">Del</button></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="7" style="text-align:center;padding:24px;color:var(--g400)">No questions yet. Add some to get started.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+<div id="fqModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:999;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:16px;padding:28px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto">
+    <div style="font-family:var(--fd);font-size:16px;font-weight:800;margin-bottom:20px">Add Question</div>
+    <div class="mb-2"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:4px">QUESTION TEXT *</label><textarea id="fq-text" rows="3" style="width:100%;padding:8px 12px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px;resize:vertical"></textarea></div>
+    <div class="row g-2 mb-2">
+      <div class="col-6"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:4px">SUBJECT</label>
+        <select id="fq-subj" style="width:100%;padding:8px 10px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px">
+          {% for s in subjects %}<option value="{{ s.id }}">{{ s.code }}</option>{% endfor %}
+        </select></div>
+      <div class="col-3"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:4px">TYPE</label>
+        <select id="fq-type" style="width:100%;padding:8px 10px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px">
+          {% for v,l in type_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+        </select></div>
+      <div class="col-3"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:4px">MARKS</label>
+        <input id="fq-marks" type="number" value="2" style="width:100%;padding:8px 10px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px"></div>
+    </div>
+    <div class="mb-2"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:4px">OPTIONS (A, B, C, D — for MCQ)</label>
+      <div class="row g-1">
+        <div class="col-6"><input id="fq-a" placeholder="Option A" style="width:100%;padding:7px 10px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px"></div>
+        <div class="col-6"><input id="fq-b" placeholder="Option B" style="width:100%;padding:7px 10px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px"></div>
+        <div class="col-6"><input id="fq-c" placeholder="Option C" style="width:100%;padding:7px 10px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px;margin-top:4px"></div>
+        <div class="col-6"><input id="fq-d" placeholder="Option D" style="width:100%;padding:7px 10px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px;margin-top:4px"></div>
+      </div></div>
+    <div class="mb-2"><label style="font-size:11px;font-weight:600;color:var(--g400);display:block;margin-bottom:4px">CORRECT ANSWER</label><input id="fq-ans" placeholder="A, B, C, D or True/False" style="width:100%;padding:8px 12px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px"></div>
+    <div style="display:flex;gap:10px;margin-top:16px">
+      <button style="flex:1;padding:10px;background:var(--in5);color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer" onclick="addFQ()">Add Question</button>
+      <button style="flex:1;padding:10px;background:var(--g100);border:none;border-radius:8px;font-weight:700;cursor:pointer" onclick="document.getElementById('fqModal').style.display='none'">Cancel</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+async function addFQ(){
+  const data={question_text:document.getElementById('fq-text').value,subject_id:document.getElementById('fq-subj').value,question_type:document.getElementById('fq-type').value,marks:document.getElementById('fq-marks').value,option_a:document.getElementById('fq-a').value,option_b:document.getElementById('fq-b').value,option_c:document.getElementById('fq-c').value,option_d:document.getElementById('fq-d').value,correct_answer:document.getElementById('fq-ans').value,difficulty:'medium'};
+  const r=await fetch('/api/question/add/',{method:'POST',headers:{'X-CSRFToken':getCsrf(),'Content-Type':'application/json'},body:JSON.stringify(data)});
+  const d=await r.json();if(d.status==='ok'){location.reload();}
+}
+async function delQ(id){if(!confirm('Delete?'))return;const r=await fetch(`/api/question/${id}/delete/`,{method:'POST',headers:{'X-CSRFToken':getCsrf(),'Content-Type':'application/json'},body:'{}'});const d=await r.json();if(d.status==='ok'){document.getElementById('fq-'+id)?.remove();}}
+</script>
+{% endblock %}
+{% endwith %}

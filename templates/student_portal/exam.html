@@ -1,0 +1,837 @@
+{% extends 'base.html' %}
+{% block title %}Attempt Exam{% endblock %}
+{% block body %}
+{% load static %}
+<style>
+:root{--in5:#4338CA;--in1:#eef2ff;--g100:#f3f4f6;--g200:#e5e7eb;--g400:#9ca3af;--g900:#111827;--off:#F6F8FE;}
+.exam-top{background:#060D1F;color:#fff;padding:0 20px;height:52px;display:flex;align-items:center;justify-content:space-between;position:fixed;top:36px;left:0;right:0;z-index:100;border-bottom:1px solid rgba(255,255,255,.08);}
+.q-card{background:#fff;border-radius:12px;padding:20px;margin-bottom:14px;border:1.5px solid var(--g200);transition:.2s;}
+.q-card.flagged{border-color:#F59E0B;background:#fffbeb;}
+.opt{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1.5px solid var(--g200);border-radius:8px;margin-bottom:8px;cursor:pointer;transition:.15s;}
+.opt:hover{border-color:var(--in5);background:var(--in1);}
+.opt:has(input:checked){border-color:var(--in5);background:var(--in1);}
+.qn-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:12px;}
+.qn-b{height:28px;border-radius:5px;border:1.5px solid var(--g200);background:#fff;font-size:10px;font-weight:700;color:#3E4E80;cursor:pointer;display:grid;place-items:center;position:relative;transition:.15s;}
+.qn-b.answered{background:var(--in5);color:#fff;border-color:var(--in5);}
+.qn-b.flagged{background:#F59E0B;color:#fff;border-color:#F59E0B;}
+.qn-b.flagged::after{content:'🚩';position:absolute;top:-6px;right:-4px;font-size:8px;}
+.timer{font-family:monospace;font-size:18px;font-weight:800;color:#fff;background:rgba(255,255,255,.1);padding:6px 14px;border-radius:8px;}
+.timer.warn{background:rgba(239,68,68,.3);animation:pulse 1s infinite;}
+/* Flag button */
+.flag-btn{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;border:1.5px solid var(--g200);background:#fff;font-size:11px;font-weight:600;color:var(--g400);cursor:pointer;transition:.15s;}
+.flag-btn:hover{border-color:#F59E0B;color:#b45309;background:#fffbeb;}
+.flag-btn.active{border-color:#F59E0B;background:#FEF3C7;color:#92400e;}
+/* Camera panel */
+#cam-panel{position:fixed;bottom:16px;right:16px;z-index:200;background:#060D1F;border-radius:12px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.5);border:2px solid #1f2937;width:180px;}
+#cam-video{width:180px;height:130px;object-fit:cover;display:block;transform:scaleX(-1);}
+#cam-canvas{display:none;}
+#cam-status{padding:6px 10px;font-size:10px;font-weight:700;letter-spacing:.04em;display:flex;align-items:center;gap:5px;}
+#cam-status.ok{color:#34d399;}
+#cam-status.warn{color:#fbbf24;}
+#cam-status.danger{color:#f87171;}
+.proctor-pulse{width:8px;height:8px;border-radius:50%;background:currentColor;flex-shrink:0;}
+.proctor-pulse.blink{animation:pulse 1s infinite;}
+#viol-toast{position:fixed;top:100px;right:16px;z-index:500;background:#7f1d1d;color:#fff;border-radius:10px;padding:10px 16px;font-size:12px;font-weight:600;max-width:240px;display:none;box-shadow:0 4px 20px rgba(0,0,0,.4);}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.4;}}
+</style>
+
+<!-- Topbar -->
+<div class="ztop d-flex align-items-center gap-2" style="position:fixed;top:0;left:0;right:0;height:36px;background:#060D1F;z-index:300;padding:0 16px;">
+  <div class="ztop-brand d-flex align-items-center gap-2">
+    <div class="ztop-ic d-flex align-items-center justify-content-center">
+      <svg fill="none" height="12" stroke="#fff" stroke-width="2" viewBox="0 0 24 24" width="12"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+    </div>ExamControl AI
+  </div>
+  <div class="ms-auto d-flex align-items-center gap-2">
+    <span id="proctor-badge" class="badge b-warn" style="font-size:10px;">🔄 Loading Proctoring…</span>
+    <span class="ztop-badge tb-std">🎓 Student Zone</span>
+  </div>
+</div>
+
+<!-- Exam Topbar -->
+<div class="exam-top">
+  <div>
+    <div style="font-family:Outfit,sans-serif;font-size:14px;font-weight:700;">{{ exam.title }}</div>
+    <div style="font-size:11px;opacity:.55;">{{ exam.subject.name }} · {{ question_count }} Questions · {{ exam.total_marks }} Marks</div>
+  </div>
+  <div class="d-flex align-items-center gap-3">
+    <span class="badge b-live">● LIVE</span>
+    <div class="timer" id="timer">{{ exam.duration_minutes }}:00</div>
+  </div>
+</div>
+
+<!-- Violation Toast -->
+<div id="viol-toast"></div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     STEP 1 — Exam Info Gate (before instructions)
+════════════════════════════════════════════════════════════════════════ -->
+<div id="fs-gate" style="position:fixed;inset:0;z-index:9999;background:linear-gradient(135deg,#060D1F 0%,#0f1d3a 60%,#1a1150 100%);display:flex;align-items:center;justify-content:center;">
+  <div style="text-align:center;max-width:460px;width:100%;padding:0 24px;">
+
+    <div style="font-size:52px;margin-bottom:14px;">📋</div>
+    <div style="font-family:Outfit,sans-serif;font-size:24px;font-weight:800;color:#fff;margin-bottom:6px;">{{ exam.title }}</div>
+    <div style="font-size:12px;color:rgba(255,255,255,.4);margin-bottom:24px;">{{ exam.subject.name }}</div>
+
+    <!-- Stats row -->
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:24px;">
+      <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:12px 8px;">
+        <div style="font-size:20px;font-weight:800;color:#6ee7b7;">{{ exam.duration_minutes }}</div>
+        <div style="font-size:10px;color:rgba(255,255,255,.4);margin-top:2px;">Minutes</div>
+      </div>
+      <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:12px 8px;">
+        <div style="font-size:20px;font-weight:800;color:#a5b4fc;">{{ question_count }}</div>
+        <div style="font-size:10px;color:rgba(255,255,255,.4);margin-top:2px;">Questions</div>
+      </div>
+      <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:12px 8px;">
+        <div style="font-size:20px;font-weight:800;color:#fbbf24;">{{ exam.total_marks }}</div>
+        <div style="font-size:10px;color:rgba(255,255,255,.4);margin-top:2px;">Total Marks</div>
+      </div>
+    </div>
+
+    <!-- Passing info -->
+    <div style="background:rgba(110,231,183,.08);border:1px solid rgba(110,231,183,.2);border-radius:10px;padding:10px 16px;margin-bottom:24px;font-size:12px;color:rgba(255,255,255,.6);text-align:left;">
+      ✅ &nbsp;Pass Marks: <strong style="color:#6ee7b7;">{{ exam.pass_marks }}</strong> out of {{ exam.total_marks }}&nbsp;&nbsp;·&nbsp;&nbsp;
+      🔒 Proctoring: <strong style="color:#6ee7b7;">{{ exam.proctor_label }}</strong>
+    </div>
+
+    <button onclick="showInstructions()" style="
+      width:100%;padding:14px 24px;
+      background:linear-gradient(135deg,#4338CA,#6d28d9);
+      color:#fff;border:none;border-radius:12px;
+      font-family:Outfit,sans-serif;font-size:15px;font-weight:700;
+      cursor:pointer;box-shadow:0 8px 32px rgba(67,56,202,.45);
+      transition:transform .15s;">
+      View Instructions &amp; Proceed →
+    </button>
+    <div style="font-size:10px;color:rgba(255,255,255,.2);margin-top:10px;">Read the instructions carefully before starting</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     STEP 2 — Instructions Page (scrollable, full overlay)
+════════════════════════════════════════════════════════════════════════ -->
+<div id="fs-instructions" style="position:fixed;inset:0;z-index:9998;background:linear-gradient(160deg,#060D1F 0%,#0f1d3a 100%);display:none;overflow-y:auto;">
+
+  <!-- Fixed top bar -->
+  <div style="position:sticky;top:0;z-index:10;background:#060D1F;border-bottom:1px solid rgba(255,255,255,.08);padding:14px 24px;display:flex;align-items:center;justify-content:space-between;">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="width:32px;height:32px;background:linear-gradient(135deg,#4338CA,#6d28d9);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;">📋</div>
+      <div>
+        <div style="font-family:Outfit,sans-serif;font-size:13px;font-weight:700;color:#fff;">Exam Instructions</div>
+        <div style="font-size:10px;color:rgba(255,255,255,.35);">{{ exam.title }}</div>
+      </div>
+    </div>
+    <span style="background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.3);color:#fca5a5;font-size:10px;font-weight:700;padding:4px 10px;border-radius:20px;">Read carefully before starting</span>
+  </div>
+
+  <!-- Scrollable content -->
+  <div style="max-width:720px;margin:0 auto;padding:28px 24px 120px;">
+
+    <!-- General rules -->
+    <div style="margin-bottom:24px;">
+      <div style="font-family:Outfit,sans-serif;font-size:15px;font-weight:700;color:#fff;margin-bottom:14px;display:flex;align-items:center;gap:8px;">
+        <span style="width:24px;height:24px;background:rgba(99,102,241,.2);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;">📌</span>
+        General Instructions
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+       {% for rule in "12345678" %}
+    {{ rule }}
+{% endfor %}
+        <div style="display:flex;gap:12px;align-items:flex-start;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:12px 14px;">
+          <span style="color:#6ee7b7;font-size:14px;flex-shrink:0;margin-top:1px;">①</span>
+          <span style="font-size:13px;color:rgba(255,255,255,.75);line-height:1.5;">This is a <strong style="color:#fff;">timed exam</strong>. The timer begins as soon as you enter the exam. You have <strong style="color:#fbbf24;">{{ exam.duration_minutes }} minutes</strong> to complete it.</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:12px 14px;">
+          <span style="color:#6ee7b7;font-size:14px;flex-shrink:0;margin-top:1px;">②</span>
+          <span style="font-size:13px;color:rgba(255,255,255,.75);line-height:1.5;">The exam contains <strong style="color:#fff;">{{ question_count }} questions</strong> worth a total of <strong style="color:#fff;">{{ exam.total_marks }} marks</strong>. Passing mark is <strong style="color:#6ee7b7;">{{ exam.pass_marks }}</strong>.</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:12px 14px;">
+          <span style="color:#6ee7b7;font-size:14px;flex-shrink:0;margin-top:1px;">③</span>
+          <span style="font-size:13px;color:rgba(255,255,255,.75);line-height:1.5;">Each MCQ and True/False question has only <strong style="color:#fff;">one correct answer</strong>. Choose carefully — answers cannot be changed after submission.</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:12px 14px;">
+          <span style="color:#6ee7b7;font-size:14px;flex-shrink:0;margin-top:1px;">④</span>
+          <span style="font-size:13px;color:rgba(255,255,255,.75);line-height:1.5;">Use the <strong style="color:#fff;">Question Navigator</strong> on the right panel to jump between questions and track answered/flagged questions.</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:12px 14px;">
+          <span style="color:#6ee7b7;font-size:14px;flex-shrink:0;margin-top:1px;">⑤</span>
+          <span style="font-size:13px;color:rgba(255,255,255,.75);line-height:1.5;">You can <strong style="color:#fff;">🚩 Flag</strong> any question to mark it for review. Flagged questions are highlighted in amber in the navigator.</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:12px 14px;">
+          <span style="color:#6ee7b7;font-size:14px;flex-shrink:0;margin-top:1px;">⑥</span>
+          <span style="font-size:13px;color:rgba(255,255,255,.75);line-height:1.5;">The exam will <strong style="color:#fff;">auto-submit</strong> when the timer reaches zero. Submit manually before that if you finish early.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Proctoring rules -->
+    <div style="margin-bottom:24px;">
+      <div style="font-family:Outfit,sans-serif;font-size:15px;font-weight:700;color:#fff;margin-bottom:14px;display:flex;align-items:center;gap:8px;">
+        <span style="width:24px;height:24px;background:rgba(239,68,68,.15);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;">🔒</span>
+        Proctoring &amp; Security Rules
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;gap:12px;align-items:flex-start;background:rgba(239,68,68,.05);border:1px solid rgba(239,68,68,.15);border-radius:10px;padding:12px 14px;">
+          <span style="color:#f87171;font-size:14px;flex-shrink:0;margin-top:1px;">⚠</span>
+          <span style="font-size:13px;color:rgba(255,255,255,.75);line-height:1.5;">The exam runs in <strong style="color:#fff;">fullscreen mode</strong>. Exiting fullscreen will <strong style="color:#fca5a5;">immediately submit your exam</strong>.</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:rgba(239,68,68,.05);border:1px solid rgba(239,68,68,.15);border-radius:10px;padding:12px 14px;">
+          <span style="color:#f87171;font-size:14px;flex-shrink:0;margin-top:1px;">⚠</span>
+          <span style="font-size:13px;color:rgba(255,255,255,.75);line-height:1.5;"><strong style="color:#fff;">Switching browser tabs</strong> or opening a new tab will log a violation. <strong style="color:#fca5a5;">4 violations = auto-submit</strong>.</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:rgba(239,68,68,.05);border:1px solid rgba(239,68,68,.15);border-radius:10px;padding:12px 14px;">
+          <span style="color:#f87171;font-size:14px;flex-shrink:0;margin-top:1px;">⚠</span>
+          <span style="font-size:13px;color:rgba(255,255,255,.75);line-height:1.5;"><strong style="color:#fff;">Refreshing the browser</strong> during the exam will <strong style="color:#fca5a5;">auto-submit your answers immediately</strong>.</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:rgba(239,68,68,.05);border:1px solid rgba(239,68,68,.15);border-radius:10px;padding:12px 14px;">
+          <span style="color:#f87171;font-size:14px;flex-shrink:0;margin-top:1px;">⚠</span>
+          <span style="font-size:13px;color:rgba(255,255,255,.75);line-height:1.5;">AI proctoring monitors your <strong style="color:#fff;">face via webcam</strong> throughout the exam. Absence of face, multiple faces, or looking away will be flagged.</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:rgba(239,68,68,.05);border:1px solid rgba(239,68,68,.15);border-radius:10px;padding:12px 14px;">
+          <span style="color:#f87171;font-size:14px;flex-shrink:0;margin-top:1px;">⚠</span>
+          <span style="font-size:13px;color:rgba(255,255,255,.75);line-height:1.5;">Do <strong style="color:#fff;">not</strong> use a calculator, phone, or any external resource. This is a <strong style="color:#fff;">closed-book</strong> exam.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Faculty instructions (if any) -->
+    {% if exam.instructions %}
+    <div style="margin-bottom:24px;">
+      <div style="font-family:Outfit,sans-serif;font-size:15px;font-weight:700;color:#fff;margin-bottom:14px;display:flex;align-items:center;gap:8px;">
+        <span style="width:24px;height:24px;background:rgba(251,191,36,.1);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;">📝</span>
+        Faculty Instructions
+      </div>
+      <div style="background:rgba(251,191,36,.05);border:1px solid rgba(251,191,36,.15);border-radius:10px;padding:16px 18px;font-size:13px;color:rgba(255,255,255,.75);line-height:1.7;white-space:pre-wrap;">{{ exam.instructions }}</div>
+    </div>
+    {% endif %}
+
+    <!-- Declaration -->
+    <div style="background:rgba(99,102,241,.08);border:1px solid rgba(99,102,241,.2);border-radius:12px;padding:16px 18px;margin-bottom:28px;">
+      <label style="display:flex;align-items:flex-start;gap:12px;cursor:pointer;">
+        <input type="checkbox" id="agree-chk" onchange="toggleStartBtn()" style="width:16px;height:16px;margin-top:2px;flex-shrink:0;accent-color:#6366f1;">
+        <span style="font-size:13px;color:rgba(255,255,255,.75);line-height:1.6;">
+          I have read and understood all the instructions above. I agree to abide by the exam rules and acknowledge that any violation may result in automatic submission or disqualification.
+        </span>
+      </label>
+    </div>
+  </div>
+
+  <!-- ── Sticky bottom bar with Start button ── -->
+  <div style="position:fixed;bottom:0;left:0;right:0;background:rgba(6,13,31,.95);backdrop-filter:blur(12px);border-top:1px solid rgba(255,255,255,.08);padding:16px 24px;display:flex;align-items:center;justify-content:space-between;z-index:20;">
+    <div style="font-size:12px;color:rgba(255,255,255,.4);">
+      ⏱ <strong style="color:rgba(255,255,255,.6);">{{ exam.duration_minutes }} min</strong> &nbsp;·&nbsp;
+      📝 <strong style="color:rgba(255,255,255,.6);">{{ question_count }}Q</strong> &nbsp;·&nbsp;
+      🎯 <strong style="color:rgba(255,255,255,.6);">{{ exam.total_marks }} marks</strong>
+    </div>
+    <button id="start-exam-btn" onclick="startExam()" disabled style="
+      padding:12px 28px;
+      background:rgba(100,100,120,.3);
+      color:rgba(255,255,255,.3);
+      border:1px solid rgba(255,255,255,.1);
+      border-radius:10px;
+      font-family:Outfit,sans-serif;font-size:14px;font-weight:700;
+      cursor:not-allowed;
+      transition:all .2s;
+      white-space:nowrap;
+    " id="start-exam-btn">
+      ☑ Agree to Enable Start
+    </button>
+  </div>
+</div>
+
+<!-- Main layout -->
+<div style="position:fixed;top:88px;left:0;right:0;bottom:0;display:flex;background:var(--off);">
+
+  <!-- Question Area -->
+  <div style="flex:1;overflow-y:auto;padding:20px 24px;" id="qScroll">
+    <form method="post" id="examForm" action="{% url 'student_exam_id' exam.id %}">
+      {% csrf_token %}
+      {% for q in questions %}
+      <div class="q-card" id="qcard-{{ forloop.counter }}" data-qid="{{ q.id }}">
+
+        <!-- Question header -->
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;">
+          <div style="display:flex;align-items:flex-start;gap:12px;flex:1;">
+            <div style="width:28px;height:28px;border-radius:7px;background:var(--in5);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0;">{{ forloop.counter }}</div>
+            <div style="font-size:14px;font-weight:600;color:var(--g900);line-height:1.5;">{{ q.question_text }}</div>
+          </div>
+          <!-- FLAG BUTTON -->
+          <button type="button"
+            class="flag-btn" id="flag-btn-{{ q.id }}"
+            onclick="toggleFlag({{ q.id }}, {{ exam.id }}, this)"
+            title="Flag this question for faculty review">
+            🚩 <span id="flag-label-{{ q.id }}">Flag</span>
+          </button>
+        </div>
+
+        <!-- Options -->
+        {% if q.question_type == 'mcq' %}
+        <div>
+          {% if q.option_a %}<label class="opt"><input type="radio" name="q_{{ q.id }}" value="{{ q.option_a }}" style="flex-shrink:0;" onchange="markAnswered({{ forloop.counter }})"><span class="opt-label"><strong>A.</strong> {{ q.option_a }}</span></label>{% endif %}
+          {% if q.option_b %}<label class="opt"><input type="radio" name="q_{{ q.id }}" value="{{ q.option_b }}" style="flex-shrink:0;" onchange="markAnswered({{ forloop.counter }})"><span class="opt-label"><strong>B.</strong> {{ q.option_b }}</span></label>{% endif %}
+          {% if q.option_c %}<label class="opt"><input type="radio" name="q_{{ q.id }}" value="{{ q.option_c }}" style="flex-shrink:0;" onchange="markAnswered({{ forloop.counter }})"><span class="opt-label"><strong>C.</strong> {{ q.option_c }}</span></label>{% endif %}
+          {% if q.option_d %}<label class="opt"><input type="radio" name="q_{{ q.id }}" value="{{ q.option_d }}" style="flex-shrink:0;" onchange="markAnswered({{ forloop.counter }})"><span class="opt-label"><strong>D.</strong> {{ q.option_d }}</span></label>{% endif %}
+        </div>
+        {% elif q.question_type == 'tf' %}
+        <div>
+          <label class="opt"><input type="radio" name="q_{{ q.id }}" value="True" onchange="markAnswered({{ forloop.counter }})"><span class="opt-label">✅ True</span></label>
+          <label class="opt"><input type="radio" name="q_{{ q.id }}" value="False" onchange="markAnswered({{ forloop.counter }})"><span class="opt-label">❌ False</span></label>
+        </div>
+        {% else %}
+        <textarea name="q_{{ q.id }}" rows="4" style="width:100%;padding:10px 14px;border:1.5px solid var(--g200);border-radius:8px;font-size:13px;resize:vertical;" placeholder="Write your answer here…" oninput="markAnswered({{ forloop.counter }})"></textarea>
+        {% endif %}
+
+        <!-- Flag reason (hidden, shown when flagged) -->
+        <div id="flag-panel-{{ q.id }}" style="display:none;margin-top:12px;padding:10px 14px;background:#fffbeb;border-radius:8px;border:1px solid #fde68a;">
+          <div style="font-size:11px;font-weight:700;color:#92400e;margin-bottom:6px;">Flag Reason</div>
+          <select id="flag-reason-{{ q.id }}" style="font-size:12px;padding:5px 8px;border-radius:6px;border:1px solid #fde68a;background:#fff;width:auto;">
+            <option value="review">Need to Review Later</option>
+            <option value="unclear">Question Unclear</option>
+            <option value="error">Possible Error in Question</option>
+            <option value="other">Other</option>
+          </select>
+          <input type="text" id="flag-note-{{ q.id }}" placeholder="Optional note…"
+            style="font-size:12px;padding:5px 8px;border-radius:6px;border:1px solid #fde68a;background:#fff;width:100%;margin-top:6px;">
+        </div>
+      </div>
+      {% endfor %}
+
+      <button type="submit" style="width:100%;padding:13px;background:var(--in5);color:#fff;border:none;border-radius:10px;font-family:Outfit,sans-serif;font-size:15px;font-weight:700;cursor:pointer;margin-top:8px;" onclick="return confirmSubmit()">
+        Submit Exam →
+      </button>
+    </form>
+  </div>
+
+  <!-- Sidebar -->
+  <div style="width:240px;flex-shrink:0;background:#fff;border-left:1px solid var(--g100);padding:16px;overflow-y:auto;">
+    <div style="font-family:Outfit,sans-serif;font-size:12px;font-weight:700;color:var(--g900);margin-bottom:6px;">Question Navigator</div>
+    <!-- Legend -->
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+      <span style="font-size:10px;color:var(--g400);display:flex;align-items:center;gap:3px;"><span style="width:10px;height:10px;border-radius:2px;background:var(--in5);display:inline-block;"></span>Answered</span>
+      <span style="font-size:10px;color:var(--g400);display:flex;align-items:center;gap:3px;"><span style="width:10px;height:10px;border-radius:2px;background:#F59E0B;display:inline-block;"></span>Flagged</span>
+    </div>
+    <div class="qn-grid" id="qnGrid">
+      {% for q in questions %}
+      <div class="qn-b" id="qnb-{{ forloop.counter }}" data-qid="{{ q.id }}"
+           onclick="document.getElementById('qcard-{{ forloop.counter }}').scrollIntoView({behavior:'smooth'});">
+        {{ forloop.counter }}
+      </div>
+      {% endfor %}
+    </div>
+    <div style="font-size:11px;color:var(--g400);">
+      <span id="ans-count">0</span>/{{ question_count }} answered &nbsp;·&nbsp;
+      <span id="flag-count">0</span> flagged
+    </div>
+
+    <!-- Exam info -->
+    <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--g100);">
+      <div style="font-family:Outfit;font-size:12px;font-weight:700;color:var(--g900);margin-bottom:8px;">Exam Info</div>
+      <div style="font-size:11px;color:var(--g400);line-height:1.9;">
+        Duration: {{ exam.duration_minutes }} min<br>
+        Total Marks: {{ exam.total_marks }}<br>
+        Pass Marks: {{ exam.pass_marks }}<br>
+        Proctoring: {{ exam.proctor_label }}
+      </div>
+    </div>
+
+    <!-- Proctor status -->
+    <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--g100);">
+      <div style="font-family:Outfit;font-size:12px;font-weight:700;color:var(--g900);margin-bottom:8px;">🔒 AI Proctoring</div>
+      <div id="proctor-status-box" style="font-size:11px;color:var(--g400);line-height:1.9;">
+        Loading camera…<br>
+        <span id="violation-count-label">Violations: 0</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Camera Feed Panel -->
+<div id="cam-panel">
+  <video id="cam-video" autoplay muted playsinline></video>
+  <canvas id="cam-canvas"></canvas>
+  <div id="cam-status" class="ok">
+    <div class="proctor-pulse blink"></div>
+    <span id="cam-status-text">Initialising…</span>
+  </div>
+</div>
+
+{% block extra_js %}
+<!-- face-api.js via CDN -->
+<script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+<script>
+const EXAM_ID   = {{ exam.id }};
+const CSRF      = '{{ csrf_token }}';
+const PROCTOR_MODE = '{{ exam.proctoring_mode }}';  // ai, live, ai_live, none
+
+// ── Fullscreen ────────────────────────────────────────────────────────────────
+const STORAGE_KEY = 'ec_exam_{{ exam.id }}_answers';
+
+function enterFullscreen() {
+  const el = document.documentElement;
+  if      (el.requestFullscreen)       el.requestFullscreen();
+  else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  else if (el.mozRequestFullScreen)    el.mozRequestFullScreen();
+}
+
+function isFullscreen() {
+  return !!(
+    document.fullscreenElement       ||
+    document.webkitFullscreenElement ||
+    document.mozFullScreenElement
+  );
+}
+
+// Block Escape, F5, Ctrl+R, Ctrl+Shift+R
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.preventDefault(); enterFullscreen(); return; }
+  if (e.key === 'F5')     { e.preventDefault(); return; }
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'r' || e.key === 'R')) { e.preventDefault(); return; }
+});
+
+// Auto-submit when fullscreen is exited
+let fsExited = false;
+function onFsChange() {
+  if (!isFullscreen() && !fsExited) {
+    fsExited = true;
+    logViolation('fullscreen_exit', 'critical', 'Student exited fullscreen — exam auto-submitted.');
+    showViolationBanner('⚠️ Fullscreen exited. Submitting exam…');
+    setTimeout(() => { autoSubmit(); }, 2000);
+  }
+}
+document.addEventListener('fullscreenchange',       onFsChange);
+document.addEventListener('webkitfullscreenchange', onFsChange);
+document.addEventListener('mozfullscreenchange',    onFsChange);
+
+// ── Answer persistence (sessionStorage) ───────────────────────────────────────
+function saveAnswers() {
+  const data = {};
+  document.querySelectorAll('[name^="q_"]').forEach(el => {
+    if (el.type === 'radio') {
+      if (el.checked) data[el.name] = el.value;
+    } else {
+      data[el.name] = el.value;
+    }
+  });
+  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+function restoreAnswers() {
+  const raw = sessionStorage.getItem(STORAGE_KEY);
+  if (!raw) return;
+  let data;
+  try { data = JSON.parse(raw); } catch(e) { return; }
+  Object.entries(data).forEach(([name, val]) => {
+    // radio / checkbox
+    const radio = document.querySelector(`[name="${name}"][value="${val}"]`);
+    if (radio) {
+      radio.checked = true;
+      // trigger markAnswered via qcard number
+      const card = radio.closest('.q-card');
+      if (card) {
+        const m = card.id.match(/qcard-(\d+)/);
+        if (m) markAnswered(parseInt(m[1]));
+      }
+      return;
+    }
+    // textarea / text
+    const el = document.querySelector(`[name="${name}"]`);
+    if (el) {
+      el.value = val;
+      const card = el.closest('.q-card');
+      if (card) {
+        const m = card.id.match(/qcard-(\d+)/);
+        if (m) markAnswered(parseInt(m[1]));
+      }
+    }
+  });
+}
+
+// Save answers on every change
+document.addEventListener('change', saveAnswers);
+document.addEventListener('input',  saveAnswers);
+
+function autoSubmit() {
+  sessionStorage.removeItem(STORAGE_KEY);
+  sessionStorage.removeItem(REFRESH_FLAG);
+  sessionStorage.removeItem(VCOUNT_KEY);
+  document.getElementById('examForm').submit();
+}
+
+function showViolationBanner(msg) {
+  const toast = document.getElementById('viol-toast');
+  toast.textContent = msg;
+  toast.style.display = 'block';
+  // don't auto-hide — it persists until submission
+}
+
+// ── Timer ─────────────────────────────────────────────────────────────────────
+let mins = {{ exam.duration_minutes }}, secs = 0;
+const timerEl = document.getElementById('timer');
+let timerRunning = false;
+
+function tick() {
+  if (!timerRunning) return;        // paused until student enters fullscreen
+  if (secs === 0) {
+    if (mins === 0) { autoSubmit(); return; }
+    mins--; secs = 59;
+  } else { secs--; }
+  timerEl.textContent = String(mins).padStart(2,'0') + ':' + String(secs).padStart(2,'0');
+  if (mins < 5) timerEl.classList.add('warn');
+  setTimeout(tick, 1000);
+}
+
+function startTimer() {
+  if (timerRunning) return;
+  timerRunning = true;
+  tick();
+}
+
+// ── Question navigator helpers ─────────────────────────────────────────────────
+let answeredSet = new Set();
+let flaggedSet  = new Set();
+
+function markAnswered(num) {
+  answeredSet.add(num);
+  const btn = document.getElementById('qnb-' + num);
+  if (btn && !btn.classList.contains('flagged')) btn.classList.add('answered');
+  document.getElementById('ans-count').textContent = answeredSet.size;
+}
+function updateFlagNav(qid, num, isFlagged) {
+  const btn = document.getElementById('qnb-' + num);
+  if (!btn) return;
+  if (isFlagged) { btn.classList.add('flagged'); btn.classList.remove('answered'); flaggedSet.add(num); }
+  else            { btn.classList.remove('flagged'); if(answeredSet.has(num)) btn.classList.add('answered'); flaggedSet.delete(num); }
+  document.getElementById('flag-count').textContent = flaggedSet.size;
+}
+
+// ── Question Flag ──────────────────────────────────────────────────────────────
+async function toggleFlag(qId, examId, btnEl) {
+  // Find question number in grid
+  const card = btnEl.closest('.q-card');
+  const numMatch = card.id.match(/qcard-(\d+)/);
+  const num = numMatch ? parseInt(numMatch[1]) : null;
+
+  const reason = document.getElementById('flag-reason-' + qId)?.value || 'review';
+  const note   = document.getElementById('flag-note-'   + qId)?.value || '';
+
+  const res = await fetch(`/api/question/${qId}/flag/`, {
+    method: 'POST',
+    headers: { 'X-CSRFToken': CSRF, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ exam_id: examId, reason, note })
+  });
+  const d = await res.json();
+  const label = document.getElementById('flag-label-' + qId);
+  const panel = document.getElementById('flag-panel-' + qId);
+
+  if (d.flagged) {
+    btnEl.classList.add('active');
+    if(label) label.textContent = 'Flagged';
+    card.classList.add('flagged');
+    if(panel) panel.style.display = 'block';
+    if(num) updateFlagNav(qId, num, true);
+  } else {
+    btnEl.classList.remove('active');
+    if(label) label.textContent = 'Flag';
+    card.classList.remove('flagged');
+    if(panel) panel.style.display = 'none';
+    if(num) updateFlagNav(qId, num, false);
+  }
+}
+
+// ── Submit guard ───────────────────────────────────────────────────────────────
+function confirmSubmit() {
+  const unanswered = {{ question_count }} - answeredSet.size;
+  const msg = unanswered > 0
+    ? `You have ${unanswered} unanswered question(s). Submit anyway? This cannot be undone.`
+    : 'Submit exam? This cannot be undone.';
+  if (confirm(msg)) {
+    sessionStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(VCOUNT_KEY);
+    return true;
+  }
+  return false;
+}
+
+// ── Violation tracking ─────────────────────────────────────────────────────────
+const VCOUNT_KEY = 'ec_exam_{{ exam.id }}_violations';
+let violationCount = parseInt(sessionStorage.getItem(VCOUNT_KEY) || '0');
+
+// Refresh label with persisted count immediately
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('violation-count-label').textContent = `Violations: ${violationCount}`;
+});
+
+async function logViolation(eventType, severity, description, snapshot='') {
+  violationCount++;
+  sessionStorage.setItem(VCOUNT_KEY, String(violationCount));
+  document.getElementById('violation-count-label').textContent = `Violations: ${violationCount}`;
+  // Show toast
+  const toast = document.getElementById('viol-toast');
+  toast.textContent = '⚠️ ' + description;
+  toast.style.display = 'block';
+  setTimeout(() => { toast.style.display = 'none'; }, 3500);
+  // POST to server
+  try {
+    await fetch('/api/proctor/log/', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': CSRF, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ exam_id: EXAM_ID, event_type: eventType, severity, description, snapshot })
+    });
+  } catch(e) { console.warn('Proctor log failed', e); }
+}
+
+// ── face-api.js Proctoring ─────────────────────────────────────────────────────
+const statusEl   = document.getElementById('cam-status');
+const statusText = document.getElementById('cam-status-text');
+const badgeEl    = document.getElementById('proctor-badge');
+const video      = document.getElementById('cam-video');
+const canvas     = document.getElementById('cam-canvas');
+
+let faceapiReady  = false;
+let lookAwayCount = 0;
+let noFaceStreak  = 0;
+
+function setCamStatus(state, msg) {
+  statusEl.className = 'ok warn danger'.includes(state) ? state : 'ok';
+  statusEl.className = state;
+  statusText.textContent = msg;
+}
+
+async function initProctor() {
+  if (PROCTOR_MODE === 'none') {
+    setCamStatus('ok', 'No Proctoring');
+    badgeEl.textContent = '✅ No Proctoring';
+    badgeEl.className = 'badge b-completed';
+    document.getElementById('cam-panel').style.display = 'none';
+    return;
+  }
+
+  // Load AI models only when AI proctoring is needed
+  if (PROCTOR_MODE === 'ai' || PROCTOR_MODE === 'ai_live') {
+    setCamStatus('warn', 'Loading AI models…');
+    try {
+      const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
+      await Promise.all([
+        faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+        faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
+      ]);
+      faceapiReady = true;
+      setCamStatus('ok', 'AI models loaded ✓');
+    } catch(e) {
+      // Models failed — degrade gracefully, still open camera for live viewing
+      setCamStatus('warn', 'AI offline — camera only');
+      badgeEl.textContent = '⚠️ Proctoring (AI Offline)';
+    }
+  }
+
+  // Open camera for all proctoring modes
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 }, audio: false });
+    video.srcObject = stream;
+    video.onloadedmetadata = async () => {
+      canvas.width  = video.videoWidth;
+      canvas.height = video.videoHeight;
+      if (PROCTOR_MODE === 'live') {
+        badgeEl.textContent = '🟢 Live Proctoring Active';
+      } else {
+        badgeEl.textContent = '🟢 AI Proctoring Active';
+      }
+      badgeEl.className = 'badge b-live';
+      await logViolation('exam_started','low','Exam started with proctoring enabled.');
+      if (faceapiReady) startDetectionLoop();
+    };
+  } catch(e) {
+    setCamStatus('danger', 'Camera denied!');
+    badgeEl.textContent = '🔴 Camera Access Denied';
+    badgeEl.className = 'badge b-fail';
+    await logViolation('screen_blur','high','Camera access was denied by student.');
+  }
+}
+
+function getSnapshot() {
+  try {
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.4).split(',')[1]; // base64 only
+  } catch(e) { return ''; }
+}
+
+async function startDetectionLoop() {
+  const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.4 });
+
+  async function detect() {
+    if (!faceapiReady || video.paused || video.ended) { setTimeout(detect, 3000); return; }
+    try {
+      const detections = await faceapi.detectAllFaces(video, opts).withFaceLandmarks(true);
+      const count = detections.length;
+
+      if (count === 0) {
+        noFaceStreak++;
+        setCamStatus('danger', 'No face detected!');
+        document.getElementById('proctor-status-box').style.color = '#ef4444';
+        if (noFaceStreak >= 2) {
+          const snap = getSnapshot();
+          await logViolation('face_missing', noFaceStreak >= 4 ? 'critical' : 'high',
+            `Face not detected for ${noFaceStreak * 3}s`, snap);
+          noFaceStreak = 0;
+        }
+      } else if (count > 1) {
+        setCamStatus('danger', `${count} faces detected!`);
+        const snap = getSnapshot();
+        await logViolation('multiple_faces', 'critical',
+          `${count} faces detected in frame.`, snap);
+        noFaceStreak = 0;
+      } else {
+        noFaceStreak = 0;
+        // Check if looking away via nose/eye landmarks
+        const landmarks = detections[0].landmarks;
+        const nose  = landmarks.getNose()[3];       // nose tip
+        const leftE = landmarks.getLeftEye()[0];
+        const rightE= landmarks.getRightEye()[3];
+        const eyeMidX = (leftE.x + rightE.x) / 2;
+        const drift = Math.abs(nose.x - eyeMidX) / (rightE.x - leftE.x);
+        if (drift > 0.55) {
+          lookAwayCount++;
+          setCamStatus('warn', 'Looking away…');
+          if (lookAwayCount >= 3) {
+            await logViolation('look_away', 'medium', 'Student looking away from screen repeatedly.');
+            lookAwayCount = 0;
+          }
+        } else {
+          lookAwayCount = 0;
+          setCamStatus('ok', '✓ Face OK');
+          document.getElementById('proctor-status-box').style.color = '';
+        }
+      }
+    } catch(e) { /* frame error, skip */ }
+    setTimeout(detect, 3000);
+  }
+  detect();
+}
+
+// ── Refresh detection ─────────────────────────────────────────────────────────
+const REFRESH_FLAG   = 'ec_exam_{{ exam.id }}_refresh';
+let   isLegitSubmit  = false;
+
+// Mark legitimate submit so beforeunload doesn't treat it as a refresh
+document.getElementById('examForm').addEventListener('submit', () => {
+  isLegitSubmit = true;
+});
+
+// Before any unload (refresh / navigate away), save answers + set refresh flag
+window.addEventListener('beforeunload', () => {
+  if (!isLegitSubmit) {
+    saveAnswers();                                    // persist current answers
+    sessionStorage.setItem(REFRESH_FLAG, 'true');    // signal: this was a refresh
+  }
+});
+
+// ── Tab / new-tab visibility → auto-submit ────────────────────────────────────
+let tabSwitched = false;
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden && !tabSwitched && !isLegitSubmit) {
+    tabSwitched = true;
+    await logViolation('tab_switch', 'high', `Tab switch detected. Violations: ${violationCount}`);
+    if (violationCount >= 4) {
+      showViolationBanner(`⚠️ Tab switched (Violation #${violationCount}). Max violations reached — submitting exam.`);
+      setTimeout(() => { autoSubmit(); }, 2000);
+    } else {
+      showViolationBanner(`⚠️ Tab switch warning! (${violationCount}/4 violations). Exam will auto-submit at 4.`);
+      setTimeout(() => { tabSwitched = false; }, 5000); // reset after 5s so next switch is also caught
+    }
+  }
+});
+
+// ── Page load ─────────────────────────────────────────────────────────────────
+// ── Step 1 → Step 2: show instructions overlay ───────────────────────────────
+function showInstructions() {
+  document.getElementById('fs-gate').style.display = 'none';
+  document.getElementById('fs-instructions').style.display = 'block';
+}
+
+// ── Checkbox toggles the Start button ─────────────────────────────────────────
+function toggleStartBtn() {
+  const agreed = document.getElementById('agree-chk').checked;
+  const btn    = document.getElementById('start-exam-btn');
+  if (agreed) {
+    btn.disabled = false;
+    btn.style.cssText = `
+      padding:12px 28px;
+      background:linear-gradient(135deg,#16a34a,#15803d);
+      color:#fff;
+      border:none;
+      border-radius:10px;
+      font-family:Outfit,sans-serif;font-size:14px;font-weight:700;
+      cursor:pointer;
+      box-shadow:0 6px 24px rgba(22,163,74,.4);
+      transition:all .2s;
+      white-space:nowrap;
+    `;
+    btn.textContent = '🚀 Start Exam in Full Screen';
+  } else {
+    btn.disabled = true;
+    btn.style.cssText = `
+      padding:12px 28px;
+      background:rgba(100,100,120,.3);
+      color:rgba(255,255,255,.3);
+      border:1px solid rgba(255,255,255,.1);
+      border-radius:10px;
+      font-family:Outfit,sans-serif;font-size:14px;font-weight:700;
+      cursor:not-allowed;
+      transition:all .2s;
+      white-space:nowrap;
+    `;
+    btn.textContent = '☑ Agree to Enable Start';
+  }
+}
+
+// ── Step 3: Enter fullscreen + start exam ─────────────────────────────────────
+async function startExam() {
+  const btn = document.getElementById('start-exam-btn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Entering fullscreen…';
+
+  try {
+    await document.documentElement.requestFullscreen();
+  } catch(e) {
+    const el = document.documentElement;
+    if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    else if (el.mozRequestFullScreen) el.mozRequestFullScreen();
+  }
+
+  // Hide instruction overlay
+  setTimeout(() => {
+    const instr = document.getElementById('fs-instructions');
+    if (instr) instr.style.display = 'none';
+  }, 350);
+
+  startTimer();
+  initProctor();
+  setTimeout(restoreAnswers, 600);
+}
+
+window.addEventListener('load', () => {
+  const wasRefresh = sessionStorage.getItem(REFRESH_FLAG);
+
+  if (wasRefresh) {
+    // ── Student refreshed the browser ──
+    sessionStorage.removeItem(REFRESH_FLAG);
+    // Hide the gate immediately on refresh path (going straight to auto-submit)
+    document.getElementById('fs-gate').style.display        = 'none';
+    document.getElementById('fs-instructions').style.display = 'none';
+    restoreAnswers();
+    startTimer();
+    showViolationBanner('⚠️ Page refresh detected. Submitting exam…');
+    logViolation('page_refresh', 'critical', 'Student refreshed the browser during the exam.');
+    setTimeout(() => { autoSubmit(); }, 2500);
+    return;
+  }
+
+  // ── Normal first load — show the fullscreen gate ──
+  // Timer does NOT tick until startExam() is called and overlay dismissed
+  // (tick() is called at script parse time — pause it until gate is dismissed)
+});
+</script>
+{% endblock %}
+{% endblock %}

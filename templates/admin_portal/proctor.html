@@ -1,0 +1,55 @@
+{% extends 'admin_portal/base.html' %}
+{% block title %}AI Proctor Logs{% endblock %}
+{% block page_title %}AI Proctor Logs{% endblock %}
+{% with active='proctor' %}
+{% block content %}
+<div class="pg-intro"><h2>AI Proctor Logs</h2><p>Monitor and review all proctoring events</p></div>
+{% if critical_count %}<div style="background:var(--rbg);border:1px solid var(--rbdr);border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:13px;font-weight:600;color:var(--red)">⚠ {{ critical_count }} critical violation(s) require immediate review</div>{% endif %}
+<div class="card mb-3">
+  <div class="d-flex gap-2 flex-wrap" style="padding:14px 16px">
+    <form method="get" class="d-flex gap-2 flex-wrap flex-grow-1">
+      <select class="fi" name="exam" onchange="this.form.submit()"><option value="">All Exams</option>{% for e in exams %}<option value="{{ e.id }}" {% if exam_f == e.id|stringformat:"s" %}selected{% endif %}>{{ e.exam_id }}: {{ e.title|truncatechars:25 }}</option>{% endfor %}</select>
+      <select class="fi" name="severity" onchange="this.form.submit()"><option value="">All Severity</option>{% for v,l in severity_choices %}<option value="{{ v }}" {% if severity_f == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <button class="btn btn-n btn-sm" type="submit">Filter</button>
+      {% if exam_f or severity_f %}<a href="{% url 'admin_proctor' %}" class="btn btn-g btn-sm">Clear</a>{% endif %}
+    </form>
+  </div>
+</div>
+<div class="card">
+  <div class="tw"><table class="tbl">
+    <thead><tr><th>Time</th><th>Student</th><th>Exam</th><th>Event</th><th>Severity</th><th>Reviewed</th><th>Action</th></tr></thead>
+    <tbody>
+    {% for log in logs %}
+    <tr id="log-{{ log.id }}">
+      <td style="font-size:11px;font-family:var(--fm);color:var(--g400)">{{ log.timestamp|date:"M d, H:i:s" }}</td>
+      <td><strong style="font-size:13px">{{ log.student.get_full_name }}</strong></td>
+      <td style="font-size:12px;color:var(--g400)">{{ log.exam.exam_id }}</td>
+      <td style="font-size:12px">{{ log.get_event_type_display }}</td>
+      <td><span class="badge {{ log.severity_badge }}">{{ log.get_severity_display }}</span></td>
+      <td>{% if log.is_reviewed %}<span class="badge b-pass">Reviewed</span>{% else %}<span class="badge b-fail">Pending</span>{% endif %}</td>
+      <td>{% if not log.is_reviewed %}<button class="btn btn-g btn-xs" onclick="markReviewed({{ log.id }})">Mark Reviewed</button>{% endif %}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="7" style="text-align:center;padding:24px;color:var(--g400)">No proctor logs found</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if logs.has_other_pages %}
+  <div style="display:flex;justify-content:center;gap:8px;padding:12px">
+    {% if logs.has_previous %}<a href="?page={{ logs.previous_page_number }}&exam={{ exam_f }}&severity={{ severity_f }}" class="btn btn-g btn-sm">‹ Prev</a>{% endif %}
+    <span style="padding:6px 12px;font-size:12px;color:var(--g400)">{{ logs.number }}/{{ logs.paginator.num_pages }}</span>
+    {% if logs.has_next %}<a href="?page={{ logs.next_page_number }}&exam={{ exam_f }}&severity={{ severity_f }}" class="btn btn-g btn-sm">Next ›</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+async function markReviewed(id){
+  const r=await fetch(`/api/proctor/${id}/review/`,{method:'POST',headers:{'X-CSRFToken':getCsrf(),'Content-Type':'application/json'},body:'{}'});
+  const d=await r.json();
+  if(d.status==='ok'){const row=document.getElementById('log-'+id);if(row){row.cells[5].innerHTML='<span class="badge b-pass">Reviewed</span>';row.cells[6].innerHTML='';}}
+}
+</script>
+{% endblock %}
+{% endwith %}
